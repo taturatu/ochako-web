@@ -57,7 +57,7 @@
 </style>
 </head>
 <body>
-<header><div>おちゃこAI（ブラウザ版）<small>自作Transformer（約6,360万パラメータ）をブラウザ上だけで動かしています。step 219,680 / デコード条件 B1.5</small></div><button id="newchat">＋ 新しいチャット</button><button id="gear">⚙ 設定</button></header>
+<header><div>おちゃこAI（ブラウザ版）<small>自作Transformer（約6,360万パラメータ）をブラウザ上だけで動かしています。step 279,680 / デコード条件 B1.5</small></div><button id="newchat">＋ 新しいチャット</button><button id="gear">⚙ 設定</button></header>
 
 <div id="swUpdate" class="banner">
   <p>サイトの更新があります。更新しても会話とモデルはそのまま残ります。</p>
@@ -164,7 +164,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 const HF_BASE = "https://huggingface.co/tamasann/ochako-v3/resolve/main/";
 const MODEL_VARIANTS = {
   standard: { url: HF_BASE + "model.onnx",    size: 270405256, label: "標準（高精度）" },
-  light:    { url: HF_BASE + "model_int8.onnx", size: 81367968, label: "軽量（高速）" },
+  light:    { url: HF_BASE + "model_int8.onnx", size: 81367965, label: "軽量（高速）" },
 };
 const ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/";
 const CACHE_NAME = "ochako-model-v1";
