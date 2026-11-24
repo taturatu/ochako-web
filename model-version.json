@@ -1,16 +1,1 @@
-{
- "variants": {
-  "light": {
-   "label": "step 219,680（KV・INT8軽量版）",
-   "size": 81367959,
-   "url": "https://huggingface.co/tamasann/ochako-v3/resolve/main/model_int8.onnx",
-   "version": "step219680-kv-int8"
-  },
-  "standard": {
-   "version": "step219680-kv",
-   "label": "step 219,680（KV高速版）",
-   "size": 270405256,
-   "url": "https://huggingface.co/tamasann/ochako-v3/resolve/main/model.onnx"
-  }
- }
-}
+{"variants":{"light":{"label":"step 279,680（KV・INT8軽量版）","size":81367965,"url":"https://huggingface.co/tamasann/ochako-v3/resolve/main/model_int8.onnx","version":"step279680-kv-int8"},"standard":{"label":"step 279,680（KV高速版）","size":270405256,"url":"https://huggingface.co/tamasann/ochako-v3/resolve/main/model.onnx","version":"step279680-kv"}}}
