@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X懸賞の応募作業、AIエージェントに任せてみた ― 実践マニュアル紹介ページ</title>
+<meta name="description" content="X懸賞の「探す・選ぶ・応募する・記録する」をAIエージェントに任せる実践マニュアル（note有料記事）の紹介ページ。累計4,178件の応募記録に基づく、実際に運用している手順をまとめました。">
+<style>
+  :root{
+    --ink:#24303a;
+    --sub:#5b6b76;
+    --line:#e3e9ed;
+    --bg:#f7fafc;
+    --card:#ffffff;
+    --accent:#f76707;
+    --accent-dark:#d9480f;
+    --accent-soft:#fff4e8;
+    --green:#1f9d74;
+    --green-soft:#e9f8f2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
+    color:var(--ink);
+    background:var(--bg);
+    line-height:1.85;
+    font-size:16px;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:0 20px 64px}
+  header.hero{
+    background:linear-gradient(160deg,#ffffff 0%,#eef6fb 100%);
+    border-bottom:1px solid var(--line);
+    padding:56px 20px 48px;
+    text-align:center;
+  }
+  .hero-inner{max-width:760px;margin:0 auto}
+  .badge{
+    display:inline-block;background:var(--green-soft);color:var(--green);
+    font-size:13px;font-weight:700;padding:4px 14px;border-radius:999px;margin-bottom:20px;
+  }
+  h1{font-size:30px;line-height:1.5;font-weight:800;letter-spacing:.01em}
+  h1 .hl{color:var(--accent-dark)}
+  .hero p.lead{margin-top:18px;color:var(--sub);font-size:16px}
+  .seller{margin-top:14px;font-size:13px;color:var(--sub)}
+  section{margin-top:52px}
+  h2{
+    font-size:22px;font-weight:800;line-height:1.5;
+    padding-left:14px;border-left:5px solid var(--accent);margin-bottom:18px;
+  }
+  h3{font-size:17px;font-weight:700;margin:22px 0 8px}
+  p{margin-bottom:14px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:24px 26px;margin-bottom:18px;
+  }
+  ul.checks{list-style:none}
+  ul.checks li{
+    padding:10px 0 10px 30px;position:relative;border-bottom:1px dashed var(--line);
+  }
+  ul.checks li:last-child{border-bottom:none}
+  ul.checks li::before{
+    content:"✓";position:absolute;left:2px;top:10px;color:var(--green);font-weight:800;
+  }
+  ul.plain{padding-left:22px}
+  ul.plain li{margin-bottom:8px}
+  .stat-row{display:flex;gap:14px;flex-wrap:wrap;margin:20px 0 6px}
+  .stat{
+    flex:1 1 200px;background:var(--accent-soft);border-radius:12px;
+    padding:18px;text-align:center;
+  }
+  .stat .num{font-size:30px;font-weight:800;color:var(--accent-dark);line-height:1.3}
+  .stat .lbl{font-size:13px;color:var(--sub)}
+  .prizes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+  .prizes span{
+    background:#eef3f6;border-radius:999px;padding:5px 14px;font-size:14px;
+  }
+  .honest{
+    background:#fffbe6;border:1px solid #f2e3a1;border-radius:12px;
+    padding:16px 20px;font-size:15px;
+  }
+  table.session{width:100%;border-collapse:collapse;font-size:15px}
+  table.session th,table.session td{
+    border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top;
+  }
+  table.session th{background:#f1f5f8;font-weight:700}
+  .toc{list-style:none;counter-reset:toc}
+  .toc li{
+    counter-increment:toc;padding:12px 0 12px 46px;position:relative;
+    border-bottom:1px dashed var(--line);
+  }
+  .toc li:last-child{border-bottom:none}
+  .toc li::before{
+    content:counter(toc);position:absolute;left:0;top:12px;
+    width:30px;height:30px;border-radius:50%;background:var(--accent);
+    color:#fff;font-weight:800;text-align:center;line-height:30px;font-size:15px;
+  }
+  .toc .t{font-weight:700}
+  .toc .d{display:block;color:var(--sub);font-size:14px}
+  .fit-grid{display:flex;gap:14px;flex-wrap:wrap}
+  .fit-grid .card{flex:1 1 300px;margin-bottom:0}
+  .fit-grid h3{margin-top:0}
+  .price-box{
+    background:var(--card);border:2px solid var(--accent);border-radius:16px;
+    padding:30px 26px;text-align:center;
+  }
+  .price-box .pname{font-weight:700;font-size:17px;line-height:1.6}
+  .price{font-size:40px;font-weight:800;color:var(--accent-dark);margin:12px 0 2px}
+  .price small{font-size:16px;font-weight:700}
+  .price-note{color:var(--sub);font-size:14px;margin-bottom:20px}
+  .cta{
+    display:block;background:var(--accent);color:#fff;text-decoration:none;
+    font-size:19px;font-weight:800;text-align:center;
+    padding:18px 24px;border-radius:12px;margin:26px auto 0;max-width:520px;
+    box-shadow:0 6px 18px rgba(247,103,7,.35);
+  }
+  .cta:hover{background:var(--accent-dark)}
+  .cta-sub{text-align:center;color:var(--sub);font-size:13px;margin-top:10px}
+  .faq dt{font-weight:700;margin-top:18px}
+  .faq dt:first-child{margin-top:0}
+  .faq dd{color:var(--sub);margin-top:4px}
+  .notice{font-size:13.5px;color:var(--sub)}
+  .notice li{margin-bottom:8px}
+  footer{
+    margin-top:56px;padding-top:22px;border-top:1px solid var(--line);
+    text-align:center;color:var(--sub);font-size:13px;
+  }
+  @media (max-width:560px){
+    h1{font-size:24px}
+    h2{font-size:19px}
+    .price{font-size:32px}
+    .card{padding:20px 18px}
+    .cta{font-size:17px;padding:16px 18px}
+    header.hero{padding:40px 16px 36px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="badge">note 有料記事のご紹介</span>
+    <h1>X懸賞の応募作業、<br><span class="hl">AIエージェントに任せてみた</span><br>― 端末ブラウザで応募させる実践マニュアル</h1>
+    <p class="lead">「探す・選ぶ・応募する・記録する」を、自分のスマホのブラウザを操作できるAIエージェントに任せる。実際に運用している手順と考え方を、そのまま使える指示文つきでまとめました。</p>
+    <p class="seller">販売：Streamlet（X @tata5357）</p>
+    <a class="cta" href="https://note.com/tata5357/n/ne9211baf9723">note で記事を見る・購入する</a>
+    <p class="cta-sub">価格 1,380円（税込）／ X拡散割引で 980円（税込）を予定</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section>
+    <h2>「探す・読む・押す」の繰り返しに、時間を溶かしていませんか</h2>
+    <div class="card">
+      <p>X（旧Twitter）の懸賞は、見つけるだけなら簡単です。でも実際に回そうとすると、やることは地味な作業の積み重ねです。</p>
+      <ul class="plain">
+        <li>開催中のキャンペーンを探す</li>
+        <li>応募条件（フォロー／リポスト／引用／いいね）を1件ずつ読む</li>
+        <li>締切と当選人数を確認する</li>
+        <li>条件どおりに操作する</li>
+        <li>応募した案件を記録する</li>
+      </ul>
+      <p>10件も回せば30分以上かかります。しかも、応募が殺到している大手のキャンペーンにばかり時間を使ってしまいがちです。</p>
+      <p>この記事で紹介するのは、<strong>ブラウザを操作できるAIエージェントに、自分の端末のアプリ内ブラウザを操作させて懸賞応募を回させる</strong>という方法です。自分は最初に指示を出すだけ。探す・選ぶ・応募する・記録する、までをエージェント側が進めます。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>実績：約1か月で累計4,178件に応募しました</h2>
+    <div class="card">
+      <p>これは理論の話ではなく、実際の運用の記録です。2026年11月4日からXで懸賞応募を回し続け、2026年12月5日時点で<strong>累計4,178件</strong>に応募しました（応募は1件ずつログに記録しています）。</p>
+      <div class="stat-row">
+        <div class="stat"><div class="num">4,178件</div><div class="lbl">累計応募数（2026/11/4〜12/5）</div></div>
+        <div class="stat"><div class="num">1件ずつ</div><div class="lbl">全件ログに記録して管理</div></div>
+      </div>
+      <h3>実際に当選した主な景品</h3>
+      <div class="prizes">
+        <span>化粧品サンプル</span>
+        <span>スポンジ</span>
+        <span>新米</span>
+        <span>本</span>
+        <span>ソフトウェアの正規版ライセンス</span>
+        <span>ケーキ</span>
+        <span>スナック菓子 1ケース</span>
+        <span>ボックスシーツ</span>
+        <span>PCゲーム『Terra Machina』のSteamキー</span>
+      </div>
+      <div class="honest">
+        正直にお伝えすると、<strong>4,178件のほとんどは落選です</strong>。それでも、「探す・選ぶ・応募する・記録する」を毎回手作業でやっていたら、この件数は回せなかったはずです。作業をエージェントに任せるからこそ続いている、というのが実感です。
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>最近の1セッションの実例（約34分で9件）</h2>
+    <div class="card">
+      <p>直近のセッション（2026年12月5日夜、約34分）では、端末のアプリ内ブラウザ経由で9件に応募しました。スマートウォッチや化粧品収納ボックス、6万円相当のネックレス、ストリーミングデバイスと視聴アプリのライセンス、コスメのセット、直筆サイン入りステッカー、除菌スプレー等のセット、25,000円相当のおせち、野球バットなど、案件ごとに要件（フォロー、リポスト、引用、リプライ）を確認してから応募しています。</p>
+      <p>ポイントは、<strong>「何でもかんでも応募」していない</strong>ことです。同じセッションで見送った案件と、その理由はこちらです。</p>
+      <table class="session">
+        <tr><th style="width:55%">見送った案件</th><th>理由</th></tr>
+        <tr><td>ギフト券の大手キャンペーン</td><td>リポスト3,216件・当選2名で、期待値が低すぎる</td></tr>
+        <tr><td>ブランド牛のプレゼント企画</td><td>リポスト6,842件・当選5名で、同じく割に合わない</td></tr>
+        <tr><td>会場・利用地が限定されるチケット</td><td>当たっても使えない</td></tr>
+        <tr><td>Instagramでの応募が条件の案件</td><td>X応募の対象外</td></tr>
+      </table>
+      <p style="margin-top:14px">「どの案件を選んで、どれを捨てるか」の基準まで含めてエージェントに渡すのが、この方法の肝です。その基準は記事のおまけ（戦略シート）にまとめました。</p>
+    </div>
+    <a class="cta" href="https://note.com/tata5357/n/ne9211baf9723">実践マニュアルを note で読む</a>
+    <p class="cta-sub">価格 1,380円（税込）／ X拡散割引で 980円（税込）を予定</p>
+  </section>
+
+  <section>
+    <h2>この記事で分かること</h2>
+    <div class="card">
+      <ol class="toc">
+        <li><span class="t">前提・必要なもの</span><span class="d">AIエージェントに端末のアプリ内ブラウザを使わせるための準備と、端末ブラウザを使う理由</span></li>
+        <li><span class="t">エージェントに端末ブラウザを操作させる準備</span><span class="d">ブラウザが「付く／付かない」を分ける、メッセージ送信時のコツ。使えない場合の代替案（PCのChromeを使う方法）も収録</span></li>
+        <li><span class="t">実際に使った指示文（プロンプト）テンプレート全文</span><span class="d">そのままコピペして使える形で掲載。戦略→手順→報告形式までの構成と考え方も解説</span></li>
+        <li><span class="t">アカウントを守るペース配分</span><span class="d">応募間隔や1セッションの上限など、実セッションで使った設定値と考え方</span></li>
+        <li><span class="t">応募ログの記録フォーマット</span><span class="d">二重応募や確認漏れを防ぐための、1件1行のシンプルな記録法</span></li>
+        <li><span class="t">詐欺・偽当選DMの見分け方</span><span class="d">「即アウト」の条件チェックリストと、正規の当選連絡との見分け方</span></li>
+        <li><span class="t">おまけ：期待値・穴場選定 戦略シート</span><span class="d">期待値の計算式、採用ラインの目安、穴場の6条件、記録と管理のコツまで</span></li>
+        <li><span class="t">特典：応募・当選管理シート（Excel）</span><span class="d">応募先や当選品を記録すると、月ごとの応募数・当選数が自動集計される管理用ファイル</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>向いている人／向いていない人</h2>
+    <div class="fit-grid">
+      <div class="card">
+        <h3>向いている人</h3>
+        <ul class="checks">
+          <li>X懸賞を定期的に回しているが、探す・選ぶ作業に時間が取られている</li>
+          <li>AIエージェントに作業を任せる発想に興味がある</li>
+          <li>応募の記録や管理まで、仕組みとして整えたい</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>向いていない人</h3>
+        <ul class="plain">
+          <li>当選そのものを保証してほしい人（この方法は作業の効率化と選定の話で、当選を約束するものではありません）</li>
+          <li>ブラウザ操作ができるAIエージェントを使う予定がない人</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>価格と購入</h2>
+    <div class="price-box">
+      <p class="pname">「X懸賞の応募作業、AIエージェントに任せてみた<br>― 端末ブラウザで応募させる実践マニュアル」</p>
+      <p class="price">1,380<small>円（税込）</small></p>
+      <p class="price-note">X拡散で応援して購入すると 980円（税込）になる割引を予定しています。<br>記事の前半は無料で読めます。有料エリアは「本編」の見出しからです。</p>
+      <a class="cta" href="https://note.com/tata5357/n/ne9211baf9723" style="margin-top:6px">note で購入する</a>
+      <p class="cta-sub">購入後すぐ閲覧できます。特典の管理シート（Excel）つき。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>よくある質問</h2>
+    <div class="card">
+      <dl class="faq">
+        <dt>Q. 読めば必ず当選しますか？</dt>
+        <dd>A. いいえ。当選は保証されません。この記事は、懸賞応募の作業をAIエージェントに任せる効率化の方法と、案件の選定基準を紹介するものです。累計4,178件の応募でも、ほとんどは落選でした。</dd>
+        <dt>Q. どんな環境が必要ですか？</dt>
+        <dd>A. ブラウザ操作ができるAIエージェントが使える環境と、Xアカウント、端末のアプリ内ブラウザが前提です。記事の実例はAIエージェント「Muse」のアプリとAndroid端末で確認しているものです（iOS版で同じように使えるかは未確認です）。端末ブラウザが使えない場合の代替案として、PCのChromeを使う方法も記事内で紹介しています。</dd>
+        <dt>Q. スマホだけでも読めますか？</dt>
+        <dd>A. はい。このページも記事もスマホでそのまま読めます。特典の管理シートはExcel形式（.xlsx）で、スマホ版ExcelアプリやGoogleスプレッドシートにも取り込めます。</dd>
+        <dt>Q. 手作業の懸賞ノウハウとは何が違うのですか？</dt>
+        <dd>A. 案件探しから応募・記録までを自分でこなす方法ではなく、「探す・選ぶ・応募する・記録する」という作業そのものをAIエージェントに任せる手順をまとめた点が違いです。選定の基準（期待値と穴場）も、エージェントへ渡す指示文の中に組み込んでいます。</dd>
+        <dt>Q. 無料で読める部分はありますか？</dt>
+        <dd>A. あります。実績の提示までの前半は無料で公開していますので、内容の雰囲気を確認してから購入を判断できます。</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <h2>注意書き（必ずお読みください）</h2>
+    <div class="card">
+      <ul class="plain notice">
+        <li>本記事は、X懸賞の応募作業をAIエージェントに任せる<strong>作業効率化の方法</strong>を紹介するものです。<strong>当選を保証するものではありません</strong>し、特定の収入を約束するものでもありません。</li>
+        <li>応募にあたっては、<strong>Xの利用規約と、各キャンペーン主催者の応募条件を必ず守ってください</strong>。条件に自動化の可否に関する指定がある場合は、主催者の条件が優先です。</li>
+        <li>アカウントの状態やX側の仕様は変わることがあります。本記事の手順は2026年12月時点での実セッションに基づきます。また、エージェントごとにブラウザ操作の仕組みや得意・不得意は異なるため、使うエージェントに合わせて手順の細部は調整してください。</li>
+        <li>懸賞で得た当選品は税法上「一時所得」として扱われる場合があります。金額が大きくなってきたら、税務の扱いを自分でも確認してください。</li>
+      </ul>
+    </div>
+    <a class="cta" href="https://note.com/tata5357/n/ne9211baf9723">note で記事を見る・購入する</a>
+    <p class="cta-sub">価格 1,380円（税込）／ X拡散割引で 980円（税込）を予定</p>
+  </section>
+
+  <footer>
+    販売：Streamlet（X @tata5357）<br>
+    本ページは note 有料記事の紹介ページです。購入は note の販売ページからお願いします。
+  </footer>
+
+</div>
+</body>
+</html>
