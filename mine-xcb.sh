@@ -1,8 +1,11 @@
 #!/bin/bash
 # mine-xcb.sh — XCB (Core) マイニングをダウンロードから実行まで1つで終わらせるスクリプト (Linux / CUI)
+# 実行するとバックグラウンドで掘り始めて、ターミナルを閉じても動き続ける。
 #
 # 使い方:
-#   ./mine-xcb.sh [オプション]
+#   ./mine-xcb.sh [オプション]        # バックグラウンドで開始
+#   curl -fsSL <このスクリプトのURL> | bash                 # 同上 (1コマンド版)
+#   curl -fsSL <このスクリプトのURL> | bash -s -- --stop    # 停止
 #
 # オプション:
 #   --wallet <Coreアドレス>   支払い先 (既定: 下記 DEFAULT_WALLET)
@@ -13,14 +16,12 @@
 #   --direct                  プロキシを使わず直接接続 (既定は https_proxy 環境変数があれば --proxy)
 #   --version <vX.Y.Z>        CoreMinerの版を指定 (既定: 最新版を自動取得、失敗時は v0.19.89)
 #   --dir <パス>              作業ディレクトリ (既定: このスクリプトと同じ場所の coreminer-app)
+#   --fg                      フォアグラウンドで実行 (従来動作。止め方は Ctrl+C)
+#   --stop                    バックグラウンドで動いているマイナーを止める
+#   --status                  動いているかどうかと直近のログを表示
 #   -h, --help                このヘルプ
 #
-# 例:
-#   ./mine-xcb.sh                                  # 既定設定で開始
-#   ./mine-xcb.sh --wallet CBxxxx... --threads 4   # アドレスとスレッド数を指定
-#   ./mine-xcb.sh --pool sg --worker rig1          # ASEANプール、ワーカー名 rig1
-#
-# 止め方: Ctrl+C (フォアグラウンドで動く。常駐させたい場合は nohup / systemd 等で)
+# ログ: <作業ディレクトリ>/miner.log (tail -f で様子が見られる)
 set -euo pipefail
 
 DEFAULT_WALLET="CB779F925256A8C7E7F42AE9984EDF50D9D87AD03AB1"
@@ -33,7 +34,33 @@ POOL="hk"
 THREADS="$(nproc 2>/dev/null || echo 1)"
 VERSION=""
 USE_PROXY=""
-APP_DIR="$(cd "$(dirname "$0")" && pwd)/coreminer-app"
+FG=""
+ACTION="start"
+if [ -f "$0" ]; then
+  APP_DIR="$(cd "$(dirname "$0")" && pwd)/coreminer-app"
+else
+  APP_DIR="$(pwd)/coreminer-app"
+fi
+
+usage() {
+  cat <<'EOF'
+mine-xcb.sh — XCB (Core) マイニングをダウンロードから実行まで1つで終わらせるスクリプト
+実行するとバックグラウンドで掘り始めて、ターミナルを閉じても動き続ける。
+
+オプション:
+  --wallet <Coreアドレス>   支払い先
+  --worker <名前>           ワーカー名 (既定: ホスト名)
+  --pool <地域>             de | fi | sg | hk | us (既定: hk)
+  --threads <数>            使用スレッド数 (既定: CPU数)
+  --proxy / --direct        プロキシ経由 / 直接接続
+  --version <vX.Y.Z>        CoreMinerの版を指定
+  --dir <パス>              作業ディレクトリ
+  --fg                      フォアグラウンドで実行 (止め方: Ctrl+C)
+  --stop                    バックグラウンドのマイナーを止める
+  --status                  状態と直近のログを表示
+  -h, --help                このヘルプ
+EOF
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -45,10 +72,48 @@ while [ $# -gt 0 ]; do
     --dir)     APP_DIR="$2"; shift 2;;
     --proxy)   USE_PROXY="yes"; shift;;
     --direct)  USE_PROXY="no"; shift;;
-    -h|--help) sed -n '2,30p' "$0"; exit 0;;
+    --fg)      FG="yes"; shift;;
+    --stop)    ACTION="stop"; shift;;
+    --status)  ACTION="status"; shift;;
+    -h|--help) usage; exit 0;;
     *) echo "不明なオプション: $1" >&2; exit 1;;
   esac
 done
+
+PID_FILE="$APP_DIR/coreminer.pid"
+FWD_PID_FILE="$APP_DIR/forwarder.pid"
+LOG_FILE="$APP_DIR/miner.log"
+
+miner_pid() { [ -f "$PID_FILE" ] && cat "$PID_FILE" || true; }
+miner_alive() { local p; p="$(miner_pid)"; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+
+# --- 停止 / 状態確認 ------------------------------------------------------------
+if [ "$ACTION" = "stop" ]; then
+  if miner_alive; then
+    kill "$(miner_pid)" 2>/dev/null || true
+    sleep 1
+    miner_alive && kill -9 "$(miner_pid)" 2>/dev/null || true
+    echo "マイナーを止めたよ (PID $(miner_pid))"
+  else
+    echo "マイナーは動いてないよ"
+  fi
+  rm -f "$PID_FILE"
+  if [ -f "$FWD_PID_FILE" ]; then
+    kill "$(cat "$FWD_PID_FILE")" 2>/dev/null || true
+    rm -f "$FWD_PID_FILE"
+  fi
+  exit 0
+fi
+
+if [ "$ACTION" = "status" ]; then
+  if miner_alive; then
+    echo "動いてるよ (PID $(miner_pid))"
+  else
+    echo "止まってるよ"
+  fi
+  [ -f "$LOG_FILE" ] && { echo "--- 直近のログ ---"; tail -n 15 "$LOG_FILE"; }
+  exit 0
+fi
 
 # --- プール選択 -------------------------------------------------------------
 case "$POOL" in
@@ -135,6 +200,33 @@ EOF
 fi
 
 # --- 実行 -----------------------------------------------------------------------
+if miner_alive; then
+  echo "もう動いてるよ (PID $(miner_pid))。様子は: tail -f $LOG_FILE"
+  exit 0
+fi
+
 echo "マイニング開始: プール=${POOL_HOST}:${POOL_PORT} ワーカー=${WORKER} スレッド=${THREADS}"
 echo "支払い先: ${WALLET}"
-exec ./coreminer --noeval -P "stratum1+tcp://${WALLET}.${WORKER}@${CONNECT_HOST}:${CONNECT_PORT}" -t "$THREADS"
+
+if [ "$FG" = "yes" ]; then
+  exec ./coreminer --noeval -P "stratum1+tcp://${WALLET}.${WORKER}@${CONNECT_HOST}:${CONNECT_PORT}" -t "$THREADS"
+fi
+
+# バックグラウンド実行: 端末から切り離して起動し、PIDを残す
+if [ -n "$FORWARDER_PID" ]; then
+  echo "$FORWARDER_PID" > "$FWD_PID_FILE"
+fi
+trap - EXIT INT TERM
+setsid nohup ./coreminer --noeval -P "stratum1+tcp://${WALLET}.${WORKER}@${CONNECT_HOST}:${CONNECT_PORT}" -t "$THREADS" >> "$LOG_FILE" 2>&1 < /dev/null &
+MINER_PID=$!
+echo "$MINER_PID" > "$PID_FILE"
+sleep 2
+if kill -0 "$MINER_PID" 2>/dev/null; then
+  echo "バックグラウンドで掘り始めたよ (PID ${MINER_PID})。ターミナルを閉じても大丈夫。"
+  echo "ログ: tail -f $LOG_FILE"
+  echo "止め方: このスクリプトを --stop で実行"
+else
+  echo "起動に失敗したみたい。ログを見て: $LOG_FILE" >&2
+  tail -n 20 "$LOG_FILE" >&2 || true
+  exit 1
+fi
