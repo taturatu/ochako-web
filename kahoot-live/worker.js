@@ -1,6 +1,6 @@
 // Kahoot-style live quiz — Cloudflare Worker + Durable Object rooms
 // 自作部分: サーバー全体（ルーム管理・採点・進行）とフロント(index.html)すべて自作
-const HTML = __HTML_JSON__;
+let HTML_CACHE = null;
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST,OPTIONS" }
@@ -154,7 +154,8 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return json({});
     if (url.pathname === "/" || url.pathname === "/index.html") {
-      return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+      if (!HTML_CACHE) HTML_CACHE = await env.STORE.get("html_full");
+      return new Response(HTML_CACHE || "loading", { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
     }
     if (url.pathname === "/api/health") return json({ ok: true, service: "kahoot-live" });
     if (url.pathname === "/api/rooms" && request.method === "POST") {
