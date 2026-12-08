@@ -11,7 +11,7 @@
 #   --wallet <Coreアドレス>   支払い先 (既定: 下記 DEFAULT_WALLET)
 #   --worker <名前>           ワーカー名 (既定: ホスト名)
 #   --pool <地域>             de | fi | sg | hk | us (既定: hk = Far-East)
-#   --threads <数>            使用スレッド数 (既定: 3)
+#   --threads <数>            使用スレッド数 (既定: 6)
 #   --proxy                   HTTPSプロキシ経由でプールに接続 (socat が必要)
 #   --direct                  プロキシを使わず直接接続 (既定は https_proxy 環境変数があれば --proxy)
 #   --version <vX.Y.Z>        CoreMinerの版を指定 (既定: 最新版を自動取得、失敗時は v0.19.89)
@@ -31,7 +31,7 @@ LOCAL_PORT=18008
 WALLET="$DEFAULT_WALLET"
 WORKER="$(hostname 2>/dev/null || echo worker)"
 POOL="hk"
-THREADS="3"
+THREADS="6"
 VERSION=""
 USE_PROXY=""
 FG=""
@@ -51,7 +51,7 @@ mine-xcb.sh — XCB (Core) マイニングをダウンロードから実行ま�
   --wallet <Coreアドレス>   支払い先
   --worker <名前>           ワーカー名 (既定: ホスト名)
   --pool <地域>             de | fi | sg | hk | us (既定: hk)
-  --threads <数>            使用スレッド数 (既定: 3)
+  --threads <数>            使用スレッド数 (既定: 6)
   --proxy / --direct        プロキシ経由 / 直接接続
   --version <vX.Y.Z>        CoreMinerの版を指定
   --dir <パス>              作業ディレクトリ
