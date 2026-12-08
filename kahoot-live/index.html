@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>おちゃ Kahoot!風ライブクイズ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--purple:#46178f;--purple2:#38106e;--red:#e21b3c;--blue:#1368ce;--orange:#d89e00;--green:#26890c;--dark:#25076b}
+body{font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;background:var(--purple);color:#fff;min-height:100vh;overflow-x:hidden}
+button{font-family:inherit;cursor:pointer;border:none}
+input,textarea,select{font-family:inherit}
+.hidden{display:none!important}
+.view{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 14px 40px;animation:fade .3s}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.logo{font-size:clamp(38px,8vw,64px);font-weight:900;font-style:italic;letter-spacing:-1px;text-shadow:0 4px 0 rgba(0,0,0,.25);margin:26px 0 4px}
+.logo span{color:#ffb800}
+.sub{opacity:.85;font-weight:700;margin-bottom:22px}
+.card{background:#fff;color:#222;border-radius:14px;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:22px;width:100%;max-width:430px}
+.card h2{font-size:20px;margin-bottom:14px;color:var(--purple)}
+.inp{width:100%;padding:14px;border:2px solid #ccc;border-radius:8px;font-size:18px;font-weight:700;text-align:center;margin-bottom:10px;outline:none}
+.inp:focus{border-color:var(--purple)}
+.inp.left{text-align:left;font-weight:600}
+.btn{display:block;width:100%;padding:14px;border-radius:8px;font-size:18px;font-weight:900;color:#fff;background:#333;box-shadow:0 4px 0 rgba(0,0,0,.35);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.btn.green{background:var(--green)}.btn.purple{background:var(--purple)}.btn.red{background:var(--red)}.btn.blue{background:var(--blue)}.btn.gray{background:#666}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{width:auto;display:inline-block;padding:9px 16px;font-size:14px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.mt{margin-top:12px}.small{font-size:13px;opacity:.75;font-weight:600}
+.err{background:#ffd7de;color:#8f0f27;border-radius:8px;padding:10px 12px;font-weight:700;font-size:14px;margin-bottom:10px}
+.quizitem{display:flex;align-items:center;gap:10px;background:#f3f0ff;border:2px solid #ddd6fe;border-radius:10px;padding:12px;margin-bottom:10px;color:#222}
+.quizitem b{font-size:16px}.quizitem .grow{flex:1}
+.tag{background:var(--purple);color:#fff;font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px}
+.pinbig{font-size:clamp(52px,14vw,92px);font-weight:900;letter-spacing:6px;line-height:1;text-shadow:0 5px 0 rgba(0,0,0,.25)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:760px;margin:16px auto}
+.chip{background:#fff;color:var(--purple);font-weight:900;border-radius:99px;padding:8px 16px;font-size:17px;box-shadow:0 3px 0 rgba(0,0,0,.25);animation:pop .25s}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+.topbar{width:100%;max-width:980px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.pill{background:rgba(0,0,0,.3);border-radius:99px;padding:7px 14px;font-weight:900;font-size:14px}
+.qtext{font-size:clamp(24px,5.4vw,44px);font-weight:900;text-align:center;max-width:900px;line-height:1.3;margin:12px 0 20px;text-shadow:0 3px 0 rgba(0,0,0,.2)}
+.timerwrap{width:100%;max-width:900px;height:16px;background:rgba(0,0,0,.3);border-radius:99px;overflow:hidden;margin-bottom:16px}
+.timerbar{height:100%;background:#ffb800;border-radius:99px;transition:width .2s linear}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:980px}
+.ans{border-radius:10px;color:#fff;font-weight:900;font-size:clamp(17px,3.4vw,24px);padding:22px 16px;display:flex;align-items:center;gap:12px;min-height:92px;box-shadow:0 5px 0 rgba(0,0,0,.3);text-align:left;width:100%}
+.ans:active{transform:scale(.98)}
+.ans.red{background:var(--red)}.ans.blue{background:var(--blue)}.ans.orange{background:var(--orange)}.ans.green{background:var(--green)}
+.ans.dim{opacity:.35}.ans.correct{outline:6px solid #fff;opacity:1!important}
+.shape{font-size:26px;flex-shrink:0;width:38px;height:38px;display:flex;align-items:center;justify-content:center}
+.ans:disabled{cursor:default}
+.bigemoji{font-size:84px;margin:16px 0}
+.scorefoot{position:fixed;bottom:0;left:0;right:0;background:#fff;color:#222;display:flex;justify-content:space-between;padding:12px 18px;font-weight:900;font-size:17px;box-shadow:0 -3px 12px rgba(0,0,0,.3);z-index:5}
+.bars{width:100%;max-width:700px}
+.barrow{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-weight:900}
+.barrow .bar{height:38px;border-radius:6px;min-width:44px;display:flex;align-items:center;justify-content:flex-end;padding-right:10px;color:#fff;transition:width .8s}
+.lb{width:100%;max-width:560px}
+.lbrow{display:flex;justify-content:space-between;background:#fff;color:#222;font-weight:900;font-size:19px;border-radius:10px;padding:13px 18px;margin-bottom:9px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.lbrow.me{background:#ffb800}
+.lbrow .rank{color:var(--purple);margin-right:10px}
+.podium{display:flex;align-items:flex-end;gap:14px;margin-top:26px}
+.pod{display:flex;flex-direction:column;align-items:center;width:130px}
+.pod .col{width:100%;border-radius:10px 10px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:10px;font-size:30px;font-weight:900;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.pod .nm{font-weight:900;font-size:18px;margin-bottom:8px;text-align:center;word-break:break-all}
+.pod .sc{font-size:14px;opacity:.85;font-weight:800;margin-top:6px}
+.qedit{background:#fff;color:#222;border-radius:12px;padding:16px;width:100%;max-width:640px;margin-bottom:14px;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.qedit label{font-size:12px;font-weight:800;color:#666;display:block;margin:8px 0 4px}
+.qedit .inp{margin-bottom:6px;text-align:left;font-size:15px;padding:10px}
+.choicegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choicein{display:flex;gap:6px;align-items:center;border-radius:8px;padding:6px}
+.choicein input[type=text]{flex:1;border:none;border-radius:6px;padding:9px;font-size:14px;font-weight:700;min-width:0}
+.choicein.red{background:var(--red)}.choicein.blue{background:var(--blue)}.choicein.orange{background:var(--orange)}.choicein.green{background:var(--green)}
+canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
+.spin{width:54px;height:54px;border:6px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp 0.8s linear infinite;margin:20px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.waitdots:after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media(max-width:560px){.answers{grid-template-columns:1fr 1fr}.ans{min-height:78px;padding:14px 10px}.pod{width:96px}}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+
+<!-- HOME -->
+<div class="view" id="v-home">
+  <div class="logo">Kahoot<span>!</span><span style="font-size:.42em;font-style:normal"> 風</span></div>
+  <div class="sub">みんなで早押しライブクイズ — おちゃ自作・本格オンライン版</div>
+  <div class="card">
+    <div class="err hidden" id="join-err"></div>
+    <input class="inp" id="join-pin" inputmode="numeric" maxlength="6" placeholder="ゲーム PIN">
+    <input class="inp" id="join-name" maxlength="16" placeholder="ニックネーム">
+    <button class="btn green" id="btn-join">参加する</button>
+    <div class="small mt" style="text-align:center;color:#666">ホストの画面に表示される6桁PINを入れてね</div>
+  </div>
+  <div class="card mt">
+    <h2>クイズを作る・開催する</h2>
+    <div id="quiz-list"></div>
+    <button class="btn purple" id="btn-newquiz">＋ 新しいクイズを作る</button>
+    <div class="small mt" style="color:#666">開催するとPINが出るよ。参加者はこのサイトを開いてPINと名前を入れるだけ。</div>
+  </div>
+</div>
+
+<!-- EDITOR -->
+<div class="view hidden" id="v-editor">
+  <div class="topbar"><button class="btn sm gray" id="ed-back">← 戻る</button><span class="pill">クイズ編集</span><button class="btn sm green" id="ed-save">保存する</button></div>
+  <div class="card" style="max-width:640px"><h2>クイズのタイトル</h2><input class="inp left" id="ed-title" maxlength="60" placeholder="例: 小学6年 算数バトル"></div>
+  <div id="ed-questions" class="mt" style="width:100%;max-width:640px"></div>
+  <button class="btn purple" style="max-width:640px" id="ed-addq">＋ 問題を追加</button>
+</div>
+
+<!-- HOST LOBBY -->
+<div class="view hidden" id="v-lobby">
+  <div class="sub" style="margin-top:10px">参加者は <b id="join-url"></b> を開いて PIN を入力</div>
+  <div style="font-weight:900;font-size:20px;opacity:.9">ゲーム PIN</div>
+  <div class="pinbig" id="lobby-pin">------</div>
+  <img id="qr" alt="QR" style="border-radius:12px;margin:14px 0;width:170px;height:170px;background:#fff;padding:6px">
+  <div class="pill" id="lobby-count">参加者 0人</div>
+  <div class="chips" id="lobby-players"></div>
+  <button class="btn green" style="max-width:340px" id="btn-start" disabled>スタート（参加者を待ってる）</button>
+  <button class="btn sm gray mt" id="btn-leave-host">部屋を閉じる</button>
+</div>
+
+<!-- HOST / SPECTATE SCREEN -->
+<div class="view hidden" id="v-hostplay">
+  <div class="topbar">
+    <span class="pill" id="hp-progress">問題 1/10</span>
+    <span class="pill" id="hp-answered">回答 0/0</span>
+    <span class="pill" id="hp-pin"></span>
+    <button class="btn sm red hidden" id="btn-skip">次へ進める ▶</button>
+  </div>
+  <div class="qtext" id="hp-qtext"></div>
+  <div class="timerwrap"><div class="timerbar" id="hp-timer" style="width:100%"></div></div>
+  <div class="answers" id="hp-answers"></div>
+  <div class="bars hidden" id="hp-bars"></div>
+  <div class="lb hidden" id="hp-lb"></div>
+  <div id="hp-podium" class="hidden" style="display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
+<!-- PLAYER -->
+<div class="view hidden" id="v-player">
+  <div id="pl-wait" class="hidden" style="text-align:center">
+    <div class="bigemoji">👀</div>
+    <div style="font-size:26px;font-weight:900" id="pl-wait-title">入れた！</div>
+    <div class="sub waitdots" id="pl-wait-sub">ホストが始めるのを待ってるよ</div>
+    <div class="spin" style="margin:10px auto"></div>
+  </div>
+  <div id="pl-look" class="hidden" style="text-align:center">
+    <div class="bigemoji">⬆️</div>
+    <div style="font-size:26px;font-weight:900">画面を見てね</div>
+    <div class="sub">問題はホストの画面に出てるよ</div>
+  </div>
+  <div id="pl-answers" class="answers hidden" style="margin-top:8px"></div>
+  <div id="pl-result" class="hidden" style="text-align:center">
+    <div class="bigemoji" id="pl-result-emoji">✅</div>
+    <div style="font-size:32px;font-weight:900" id="pl-result-text">正解！</div>
+    <div class="sub" id="pl-result-points"></div>
+    <div class="sub" id="pl-result-rank"></div>
+  </div>
+  <div id="pl-lb" class="lb hidden"></div>
+  <div id="pl-podium-note" class="hidden" style="text-align:center">
+    <div class="bigemoji">🏆</div>
+    <div style="font-size:28px;font-weight:900">結果発表！</div>
+    <div class="sub">ホストの画面で表彰台を見てね</div>
+    <div class="sub" id="pl-final-rank"></div>
+  </div>
+</div>
+<div class="scorefoot hidden" id="scorefoot"><span id="sf-name"></span><span id="sf-score">0</span></div>
+
+<!-- SOLO RESULT -->
+<div class="view hidden" id="v-solo">
+  <div class="bigemoji">🎓</div>
+  <div style="font-size:30px;font-weight:900">練習モード結果</div>
+  <div class="lb mt" id="solo-detail"></div>
+  <button class="btn purple mt" style="max-width:340px" id="btn-solo-home">ホームへ戻る</button>
+</div>
+
+<script>
+const API = location.hostname.endsWith("workers.dev") ? location.origin : "https://kahoot-live.tatukoba115.workers.dev";
+const SHAPES = ["▲","◆","●","■"];
+const COLORS = ["red","blue","orange","green"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- サウンド（WebAudioの簡易シンセ・自作） ---------- */
+let AC=null; function beep(f,t=0.15,type="square",when=0,vol=0.12){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=vol;o.connect(g);g.connect(AC.destination);const s=AC.currentTime+when;o.start(s);o.stop(s+t);}catch(e){}}
+const sndOk=()=>{[523,659,784,1046].forEach((f,i)=>beep(f,.16,"square",i*.09))};
+const sndNg=()=>{[330,262,196].forEach((f,i)=>beep(f,.18,"sawtooth",i*.1,.08))};
+const sndTick=()=>beep(880,.05,"square",0,.05);
+const sndFanfare=()=>{[523,523,523,659,784,1046,784,1046].forEach((f,i)=>beep(f,.22,"square",i*.13,.11))};
+
+/* ---------- 紙吹雪（自作） ---------- */
+function confetti(n=140){const cv=$("confetti"),ctx=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;const cols=["#e21b3c","#1368ce","#d89e00","#26890c","#ffb800","#fff"];const ps=Array.from({length:n},()=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.4,w:6+Math.random()*8,h:8+Math.random()*10,c:cols[Math.random()*cols.length|0],vy:2+Math.random()*3.5,vx:-1.5+Math.random()*3,r:Math.random()*Math.PI,vr:-.1+Math.random()*.2}));let t=0;(function anim(){ctx.clearRect(0,0,cv.width,cv.height);ps.forEach(p=>{p.y+=p.vy;p.x+=p.vx;p.r+=p.vr;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();});if(++t<260)requestAnimationFrame(anim);else ctx.clearRect(0,0,cv.width,cv.height);})();}
+
+/* ---------- 組み込みクイズ ---------- */
+const BUILTIN = [
+{ id:"b1", title:"小学6年・受験算数バトル", builtin:true, questions:[
+ {text:"36 × 25 は？",choices:["800","900","950","1000"],correct:1,time:20},
+ {text:"ある数の 3/5 が 24 のとき、ある数は？",choices:["36","38","40","45"],correct:2,time:30},
+ {text:"時速54kmで走る電車が 20分で進む距離は？",choices:["12km","15km","18km","20km"],correct:2,time:30},
+ {text:"1から100までの整数で、3の倍数は何個？",choices:["30個","31個","32個","33個"],correct:3,time:30},
+ {text:"半径6cmの円の面積は？（円周率3.14）",choices:["37.68㎠","75.36㎠","113.04㎠","226.08㎠"],correct:2,time:30},
+ {text:"食塩水200gに食塩が30g入っている。濃度は？",choices:["10%","12%","15%","30%"],correct:2,time:20},
+ {text:"5人の平均点が78点。合計点は？",choices:["360点","380点","390点","400点"],correct:2,time:20},
+ {text:"直角三角形で、直角をはさむ2辺が6cmと8cm。斜辺の長さは？",choices:["9cm","10cm","12cm","14cm"],correct:1,time:30},
+ {text:"1200円の品物を2割引で買うといくら？",choices:["840円","900円","960円","1000円"],correct:2,time:20},
+ {text:"サイコロを2個振って、目の和が7になる組み合わせは何通り？",choices:["4通り","5通り","6通り","7通り"],correct:2,time:30}]},
+{ id:"b2", title:"理科・社会（附属久留米対策）", builtin:true, questions:[
+ {text:"水を熱したとき、水蒸気になる変化を何という？",choices:["融解","蒸発","凝固","昇華"],correct:1,time:20},
+ {text:"植物が光合成を行う場所は？",choices:["根","茎","葉緑体","花粉"],correct:2,time:20},
+ {text:"日本で一番長い川は？",choices:["利根川","信濃川","石狩川","四万十川"],correct:1,time:20},
+ {text:"鎌倉幕府を開いた人物は？",choices:["源頼朝","足利尊氏","織田信長","徳川家康"],correct:0,time:20},
+ {text:"月が地球のまわりを1周する周期は約何日？",choices:["約7日","約15日","約27日","約365日"],correct:2,time:20},
+ {text:"福岡県の県庁所在地は？",choices:["北九州市","久留米市","福岡市","大牟田市"],correct:2,time:15},
+ {text:"電流の大きさを表す単位は？",choices:["ボルト","ワット","アンペア","オーム"],correct:2,time:20},
+ {text:"日本国憲法が施行されたのは何年？",choices:["1945年","1946年","1947年","1950年"],correct:2,time:20},
+ {text:"てこの支点・力点・作用点で、支点に一番近いのはどれを使うと小さい力で動かせる？",choices:["力点を支点に近づける","作用点を支点から遠ざける","力点を支点から遠ざける","作用点を力点に近づける"],correct:2,time:30},
+ {text:"筑後川が流れ込む海は？",choices:["有明海","玄界灘","周防灘","東シナ海"],correct:0,time:20}]},
+{ id:"b3", title:"一般常識・雑学キング", builtin:true, questions:[
+ {text:"日本の国鳥は？",choices:["ツル","キジ","トキ","ハト"],correct:1,time:15},
+ {text:"オリンピックの五輪の輪、何色が無い？",choices:["緑","黒","紫","黄"],correct:2,time:15},
+ {text:"世界で一番大きい海洋は？",choices:["大西洋","インド洋","北極海","太平洋"],correct:3,time:20},
+ {text:"将棋の駒で、裏返すと「と」になるのは？",choices:["歩","香","角","飛"],correct:0,time:15},
+ {text:"1年は何秒？（うるう年でない年）",choices:["約3,000万秒","約3,150万秒","約3,650万秒","約31万秒"],correct:1,time:30},
+ {text:"元素記号 Au は何の元素？",choices:["銀","金","アルミニウム","銅"],correct:1,time:15},
+ {text:"パンダの主食は？",choices:["竹・笹","ユーカリ","バナナ","ニンジン"],correct:0,time:10},
+ {text:"日本の紙幣で、1000円札の肖像（2024年発行の新札）は？",choices:["福沢諭吉","北里柴三郎","津田梅子","渋沢栄一"],correct:1,time:20}]},
+{ id:"b4", title:"日本地理マスター", builtin:true, questions:[
+ {text:"日本で一番面積が大きい都道府県は？",choices:["岩手県","北海道","長野県","秋田県"],correct:1,time:15},
+ {text:"富士山の標高は約何m？",choices:["3,376m","3,576m","3,776m","3,976m"],correct:2,time:15},
+ {text:"四国で一番人口が多い県は？",choices:["香川県","徳島県","愛媛県","高知県"],correct:2,time:20},
+ {text:"日本三景に含まれないのは？",choices:["松島","宮島","天橋立","富士山"],correct:3,time:15},
+ {text:"九州で一番高い山は？",choices:["阿蘇山","宮之浦岳","祖母山","久住山"],correct:1,time:20},
+ {text:"本州と九州を結ぶ関門橋がかかる海峡は？",choices:["津軽海峡","関門海峡","鳴門海峡","明石海峡"],correct:1,time:15},
+ {text:"日本で一番小さい県は？",choices:["大阪府","香川県","沖縄県","東京都"],correct:1,time:15},
+ {text:"利根川が流れ込む海は？",choices:["日本海","太平洋","瀬戸内海","東シナ海"],correct:1,time:15}]}
+];
+
+/* ---------- クイズ管理 ---------- */
+const myQuizzes = () => { try { return JSON.parse(localStorage.getItem("ocha-quizzes")||"[]"); } catch { return []; } };
+const saveMyQuizzes = q => localStorage.setItem("ocha-quizzes", JSON.stringify(q));
+const allQuizzes = () => [...myQuizzes(), ...BUILTIN];
+function renderQuizList(){
+  $("quiz-list").innerHTML = allQuizzes().map(q=>`
+   <div class="quizitem"><div class="grow"><b>${esc(q.title)}</b><div class="small" style="color:#666">${q.questions.length}問 ${q.builtin?'<span class="tag">おすすめ</span>':''}</div></div>
+   <button class="btn sm green" onclick="hostQuiz('${q.id}')">開催</button>
+   <button class="btn sm blue" onclick="soloQuiz('${q.id}')">練習</button>
+   ${q.builtin?"":`<button class="btn sm gray" onclick="editQuiz('${q.id}')">編集</button>`}
+   </div>`).join("");
+}
+
+/* ---------- 画面遷移 ---------- */
+function show(id){ document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden")); $(id).classList.remove("hidden"); window.scrollTo(0,0); }
+
+/* ---------- 編集 ---------- */
+let editing=null;
+$("btn-newquiz").onclick=()=>{ editing={id:"q"+Date.now(),title:"",questions:[{text:"",choices:["","","",""],correct:0,time:20}]}; openEditor(); };
+window.editQuiz=id=>{ editing=JSON.parse(JSON.stringify(myQuizzes().find(q=>q.id===id))); openEditor(); };
+function openEditor(){ $("ed-title").value=editing.title; renderEdQ(); show("v-editor"); }
+function renderEdQ(){
+  $("ed-questions").innerHTML = editing.questions.map((q,qi)=>`
+  <div class="qedit"><div class="row" style="align-items:center"><b style="flex:1">問題 ${qi+1}</b><button class="btn sm red" onclick="delQ(${qi})">削除</button></div>
+   <label>問題文</label><input class="inp" value="${esc(q.text)}" oninput="editing.questions[${qi}].text=this.value" placeholder="問題を入力">
+   <label>選択肢（○が正解）</label><div class="choicegrid">
+   ${q.choices.map((c,ci)=>`<div class="choicein ${COLORS[ci]}"><span style="color:#fff;font-weight:900">${SHAPES[ci]}</span><input type="text" value="${esc(c)}" oninput="editing.questions[${qi}].choices[${ci}]=this.value" placeholder="選択肢${ci+1}"><input type="radio" name="cor${qi}" ${q.correct===ci?"checked":""} onchange="editing.questions[${qi}].correct=${ci}"></div>`).join("")}
+   </div><label>制限時間</label>
+   <select class="inp" onchange="editing.questions[${qi}].time=Number(this.value)">${[10,20,30,60].map(t=>`<option value="${t}" ${q.time===t?"selected":""}>${t}秒</option>`).join("")}</select>
+  </div>`).join("");
+}
+window.delQ=i=>{ editing.questions.splice(i,1); renderEdQ(); };
+$("ed-addq").onclick=()=>{ editing.questions.push({text:"",choices:["","","",""],correct:0,time:20}); renderEdQ(); };
+$("ed-back").onclick=()=>{ show("v-home"); renderQuizList(); };
+$("ed-save").onclick=()=>{
+  editing.title=$("ed-title").value.trim()||"無題のクイズ";
+  for(const q of editing.questions){ if(!q.text.trim()||q.choices.some(c=>!c.trim())){ alert("空の問題や選択肢があるよ。全部埋めてね"); return; } }
+  if(!editing.questions.length){ alert("問題が1つもないよ"); return; }
+  const list=myQuizzes(); const ix=list.findIndex(q=>q.id===editing.id);
+  if(ix>=0) list[ix]=editing; else list.unshift(editing);
+  saveMyQuizzes(list); show("v-home"); renderQuizList();
+};
+
+/* ---------- ルーム共通 ---------- */
+let S = { role:null, pin:null, hostSecret:null, playerId:null, name:null, poll:null, lastPhase:"", lastQ:-1, tickInt:null, solo:null };
+function api(path, opt={}){ return fetch(API+path, {headers:{"content-type":"application/json"}, ...opt}).then(async r=>{ const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||("HTTP "+r.status)); return j; }); }
+function stopPoll(){ if(S.poll) clearInterval(S.poll); if(S.tickInt) clearInterval(S.tickInt); S.poll=S.tickInt=null; $("scorefoot").classList.add("hidden"); }
+
+/* ---------- ホスト ---------- */
+window.hostQuiz = async id => {
+  const quiz = allQuizzes().find(q=>q.id===id); if(!quiz) return;
+  S.hostSecret = Math.random().toString(36).slice(2)+Date.now().toString(36);
+  try {
+    const r = await api("/api/rooms", {method:"POST", body: JSON.stringify({quiz:{title:quiz.title,questions:quiz.questions}, hostSecret:S.hostSecret})});
+    S.pin=r.pin; S.role="host";
+    $("lobby-pin").textContent=r.pin;
+    $("join-url").textContent=location.host;
+    $("qr").src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data="+encodeURIComponent(location.origin+location.pathname+"?pin="+r.pin);
+    show("v-lobby"); startPoll();
+  } catch(e){ alert("部屋を作れなかった: "+e.message); }
+};
+$("btn-leave-host").onclick=async()=>{ try{ await hostAct("close"); }catch(e){} stopPoll(); show("v-home"); renderQuizList(); };
+$("btn-start").onclick=()=>hostAct("start");
+$("btn-skip").onclick=()=>{ const ph=S.lastPhase; if(ph==="question") hostAct("reveal"); else if(ph==="reveal") hostAct("leaderboard"); else if(ph==="leaderboard") hostAct("next"); };
+async function hostAct(action, extra={}){ try{ return await api(`/api/rooms/${S.pin}/host`, {method:"POST", body: JSON.stringify({hostSecret:S.hostSecret, action, ...extra})}); }catch(e){ console.warn(e); } }
+
+/* ---------- 参加者 ---------- */
+$("btn-join").onclick=async()=>{
+  const pin=$("join-pin").value.trim(), name=$("join-name").value.trim();
+  const err=$("join-err"); err.classList.add("hidden");
+  if(!/^\d{6}$/.test(pin)){ err.textContent="PINは6桁の数字だよ"; err.classList.remove("hidden"); return; }
+  if(!name){ err.textContent="ニックネームを入れてね"; err.classList.remove("hidden"); return; }
+  try{
+    const r=await api(`/api/rooms/${pin}/join`, {method:"POST", body: JSON.stringify({name})});
+    S.pin=pin; S.playerId=r.playerId; S.name=name; S.role="player";
+    $("pl-wait-title").textContent="入れた！ "+name; $("pl-wait-sub").textContent="ホストが始めるのを待ってるよ";
+    plShow("pl-wait"); show("v-player"); $("scorefoot").classList.remove("hidden"); $("sf-name").textContent=name; $("sf-score").textContent="0";
+    startPoll();
+  }catch(e){ err.textContent = e.message==="game already started" ? "もう始まっちゃってる部屋だよ" : e.message==="room not found" ? "そのPINの部屋が見つからないよ" : e.message; err.classList.remove("hidden"); }
+};
+function plShow(id){ ["pl-wait","pl-look","pl-answers","pl-result","pl-lb","pl-podium-note"].forEach(x=>$(x).classList.toggle("hidden", x!==id)); }
+
+/* ---------- ポーリング＆描画 ---------- */
+function startPoll(){
+  stopPoll(); const keepFoot = S.role==="player"; if(keepFoot) $("scorefoot").classList.remove("hidden");
+  const fetchState=async()=>{
+    try{
+      const qs = S.role==="host" ? `?host=${S.hostSecret}` : `?pid=${S.playerId}`;
+      const st = await api(`/api/rooms/${S.pin}/state${qs}`);
+      render(st);
+    }catch(e){ /* 一時エラーは無視して次回 */ }
+  };
+  fetchState(); S.poll=setInterval(fetchState, 700);
+  S.tickInt=setInterval(tickTimer, 100);
+}
+let curState=null, lastTickSec=-1;
+function tickTimer(){
+  if(!curState) return;
+  const st=curState;
+  if(S.role==="host" && st.phase==="countdown"){
+    const remain=st.countdownEndsAt-Date.now();
+    $("hp-timer").style.width=Math.max(0,remain/4000*100)+"%";
+    if(remain<=0){ hostAct("beginQuestion"); }
+  }
+  if(st.phase==="question"){
+    const total=(st.question?st.question.time*1000:20000), remain=st.endsAt-Date.now();
+    const w=Math.max(0,remain/total*100)+"%";
+    if(S.role==="host") $("hp-timer").style.width=w;
+    const sec=Math.ceil(remain/1000);
+    if(sec!==lastTickSec){ lastTickSec=sec; if(sec<=5&&sec>0) sndTick(); }
+  }
+}
+function ansButtonsHTML(disabled){
+  return curState.question.choices.map((c,i)=>`<button class="ans ${COLORS[i]}" data-i="${i}" ${disabled?"disabled":""}><span class="shape">${SHAPES[i]}</span><span>${esc(c)}</span></button>`).join("");
+}
+function render(st){
+  curState=st;
+  const phaseChanged = st.phase!==S.lastPhase || st.qIndex!==S.lastQ;
+  /* --- ホスト --- */
+  if(S.role==="host"){
+    if(st.phase==="lobby"){
+      if(!$("v-lobby").classList.contains("hidden")||phaseChanged){ show("v-lobby"); }
+      $("lobby-count").textContent=`参加者 ${st.playerCount}人`;
+      $("lobby-players").innerHTML=st.players.map(p=>`<span class="chip">${esc(p.name)}</span>`).join("");
+      const b=$("btn-start"); b.disabled=st.playerCount<1; b.textContent=st.playerCount<1?"スタート（参加者を待ってる）":`スタート（${st.playerCount}人）`;
+    } else if(["countdown","question","reveal","leaderboard","podium"].includes(st.phase)){
+      show("v-hostplay");
+      $("hp-progress").textContent=`問題 ${st.qIndex+1}/${st.totalQ}`;
+      $("hp-pin").textContent="PIN "+st.pin;
+      $("hp-answered").textContent = st.phase==="question" ? `回答 ${st.answeredCount}/${st.playerCount}` : `参加 ${st.playerCount}人`;
+      $("btn-skip").classList.toggle("hidden", !["question","reveal","leaderboard"].includes(st.phase));
+      $("btn-skip").textContent = st.phase==="question" ? "締め切る ▶" : st.phase==="reveal" ? "ランキング ▶" : "次の問題 ▶";
+      $("hp-bars").classList.add("hidden"); $("hp-lb").classList.add("hidden"); $("hp-podium").classList.add("hidden"); $("hp-answers").classList.remove("hidden");
+      if(st.phase==="countdown"){ $("hp-qtext").textContent=st.question?st.question.text:""; $("hp-answers").innerHTML=""; }
+      if(st.phase==="question"){ $("hp-qtext").textContent=st.question.text; $("hp-answers").innerHTML=ansButtonsHTML(true); }
+      if(st.phase==="reveal"){
+        $("hp-qtext").textContent=st.question.text;
+        $("hp-answers").innerHTML=st.question.choices.map((c,i)=>`<button class="ans ${COLORS[i]} ${i===st.question.correct?"correct":"dim"}" disabled><span class="shape">${SHAPES[i]}</span><span>${esc(c)}</span></button>`).join("");
+        const max=Math.max(1,...st.counts);
+        $("hp-bars").classList.remove("hidden");
+        $("hp-bars").innerHTML=st.counts.map((n,i)=>`<div class="barrow"><span style="width:26px">${SHAPES[i]}</span><div class="bar ${COLORS[i]}" style="background:var(--${COLORS[i]});width:${Math.max(8,n/max*78)}%">${n}</div></div>`).join("");
+        if(phaseChanged) sndFanfare();
+      }
+      if(st.phase==="leaderboard"){
+        $("hp-qtext").textContent="ランキング";
+        $("hp-answers").classList.add("hidden");
+        $("hp-lb").classList.remove("hidden");
+        $("hp-lb").innerHTML=st.players.slice(0,5).map((p,i)=>`<div class="lbrow"><span><span class="rank">${i+1}位</span>${esc(p.name)} ${p.streak>=3?"🔥":""}</span><span>${p.score}</span></div>`).join("");
+      }
+      if(st.phase==="podium"){
+        $("hp-qtext").textContent="🏆 結果発表 🏆";
+        $("hp-answers").classList.add("hidden");
+        const pod=$("hp-podium"); pod.classList.remove("hidden");
+        const top=st.players.slice(0,3); const order=[top[1],top[0],top[2]].filter(Boolean);
+        const heights={0:170,1:120,2:88}; const medals={0:"🥇",1:"🥈",2:"🥉"}; const cols={0:"#ffb800",1:"#c0c0c0",2:"#cd7f32"};
+        pod.innerHTML=`<div class="podium">${order.map(p=>{const rank=st.players.indexOf(p);return `<div class="pod"><div class="nm">${medals[rank]}<br>${esc(p.name)}</div><div class="col" style="height:${heights[rank]}px;background:${cols[rank]}">${rank+1}</div><div class="sc">${p.score}点</div></div>`;}).join("")}</div>
+        <div class="lb mt" style="width:100%">${st.players.map((p,i)=>`<div class="lbrow"><span><span class="rank">${i+1}位</span>${esc(p.name)}</span><span>${p.score}</span></div>`).join("")}</div>
+        <button class="btn purple mt" style="max-width:340px" onclick="backHome()">ホームへ戻る</button>`;
+        if(phaseChanged){ confetti(180); sndFanfare(); }
+      }
+    }
+    if(st.phase==="ended"){ stopPoll(); show("v-home"); renderQuizList(); }
+  }
+  /* --- 参加者 --- */
+  if(S.role==="player" && st.me){
+    $("sf-score").textContent=st.me.score;
+    if(st.phase==="lobby"){ plShow("pl-wait"); }
+    if(st.phase==="countdown"){ plShow("pl-look"); }
+    if(st.phase==="question"){
+      if(st.me.myAnswer){ plShow("pl-wait"); $("pl-wait-title").textContent="回答済み！"; $("pl-wait-sub").textContent="みんなの回答を待ってるよ"; }
+      else if(phaseChanged||$("pl-answers").classList.contains("hidden")){
+        plShow("pl-answers");
+        $("pl-answers").innerHTML=st.question.choices.map((c,i)=>`<button class="ans ${COLORS[i]}" style="min-height:120px;justify-content:center" onclick="sendAnswer(${i})"><span class="shape" style="font-size:44px">${SHAPES[i]}</span></button>`).join("");
+      }
+    }
+    if(st.phase==="reveal"){
+      if(st.me.myAnswer){
+        plShow("pl-result");
+        const ok=st.me.myAnswer.correct;
+        if(phaseChanged){ ok?sndOk():sndNg(); if(ok) confetti(70); }
+        $("pl-result-emoji").textContent= ok?"🎉":"😢";
+        $("pl-result-text").textContent= ok?"正解！":"ざんねん…";
+        $("pl-result-points").textContent= ok?`+${st.me.myAnswer.points}点` + (st.me.streak>=2?` ／ ${st.me.streak}連続正解🔥`:"") : "正解はホストの画面だよ";
+        $("pl-result-rank").textContent=`現在 ${st.me.rank}位 ／ ${st.me.score}点`;
+      } else { plShow("pl-result"); $("pl-result-emoji").textContent="⏰"; $("pl-result-text").textContent="時間切れ…"; $("pl-result-points").textContent="次の問題で取り返そう"; $("pl-result-rank").textContent=`現在 ${st.me.rank}位 ／ ${st.me.score}点`; }
+    }
+    if(st.phase==="leaderboard"){
+      plShow("pl-lb");
+      $("pl-lb").innerHTML=`<div style="font-weight:900;font-size:20px;margin-bottom:10px;text-align:center">ランキング</div>`+st.players.slice(0,5).map((p,i)=>`<div class="lbrow ${p.id===st.me.id?"me":""}"><span><span class="rank">${i+1}位</span>${esc(p.name)}</span><span>${p.score}</span></div>`).join("")+`<div class="small" style="text-align:center">あなたは ${st.me.rank}位 ／ ${st.me.score}点</div>`;
+    }
+    if(st.phase==="podium"){
+      plShow("pl-podium-note");
+      $("pl-final-rank").textContent=`あなたは ${st.me.rank}位 ／ ${st.me.score}点 でした！`;
+      if(phaseChanged && st.me.rank<=3) confetti(160);
+    }
+    if(st.phase==="ended"){ stopPoll(); alert("ホストが部屋を閉じたよ"); show("v-home"); renderQuizList(); }
+  }
+  S.lastPhase=st.phase; S.lastQ=st.qIndex;
+}
+window.sendAnswer=async i=>{
+  plShow("pl-wait"); $("pl-wait-title").textContent="回答した！"; $("pl-wait-sub").textContent="結果を待ってるよ";
+  beep(660,.08);
+  try{ await api(`/api/rooms/${S.pin}/answer`, {method:"POST", body: JSON.stringify({playerId:S.playerId, choice:i})}); }catch(e){ console.warn(e); }
+};
+window.backHome=()=>{ stopPoll(); show("v-home"); renderQuizList(); };
+
+/* ---------- 1人練習モード（ローカル完結） ---------- */
+window.soloQuiz=id=>{
+  const quiz=allQuizzes().find(q=>q.id===id); if(!quiz) return;
+  let qi=0, score=0, streak=0; const detail=[];
+  show("v-hostplay");
+  const step=()=>{
+    if(qi>=quiz.questions.length){
+      show("v-solo");
+      $("solo-detail").innerHTML=`<div class="lbrow"><span>合計スコア</span><span>${score}点</span></div>`+detail.map((d,i)=>`<div class="lbrow" style="font-size:15px"><span>${d.ok?"✅":"❌"} 問${i+1} ${esc(d.text)}</span><span>+${d.pts}</span></div>`).join("");
+      if(detail.every(d=>d.ok)) confetti(160);
+      return;
+    }
+    const q=quiz.questions[qi]; const t0=Date.now(); let done=false;
+    $("hp-progress").textContent=`練習 問題 ${qi+1}/${quiz.questions.length}`; $("hp-pin").textContent=quiz.title; $("hp-answered").textContent=`スコア ${score}`;
+    $("btn-skip").classList.add("hidden"); $("hp-bars").classList.add("hidden"); $("hp-lb").classList.add("hidden"); $("hp-podium").classList.add("hidden"); $("hp-answers").classList.remove("hidden");
+    $("hp-qtext").textContent=q.text;
+    $("hp-answers").innerHTML=q.choices.map((c,i)=>`<button class="ans ${COLORS[i]}" onclick="window.__soloPick(${i})"><span class="shape">${SHAPES[i]}</span><span>${esc(c)}</span></button>`).join("");
+    const int=setInterval(()=>{ const remain=q.time*1000-(Date.now()-t0); $("hp-timer").style.width=Math.max(0,remain/(q.time*1000)*100)+"%"; if(remain<=0 && !done){ done=true; clearInterval(int); pick(-1); } },100);
+    const pick=i=>{
+      if(done && i>=0) return; done=true; clearInterval(int);
+      const ok=i===q.correct; const remain=Math.max(0,(q.time*1000-(Date.now()-t0))/(q.time*1000));
+      const pts= ok? Math.round(500+500*remain)+(streak>=1?Math.min(streak,5)*100:0):0;
+      streak= ok? streak+1:0; score+=pts; detail.push({text:q.text, ok, pts});
+      ok?sndOk():sndNg();
+      $("hp-answers").innerHTML=q.choices.map((c,ci)=>`<button class="ans ${COLORS[ci]} ${ci===q.correct?"correct":"dim"}" disabled><span class="shape">${SHAPES[ci]}</span><span>${esc(c)}</span></button>`).join("");
+      $("hp-answered").textContent= ok?`正解！ +${pts}点`:"ざんねん…";
+      qi++; setTimeout(step, 1800);
+    };
+    window.__soloPick=pick;
+  };
+  step();
+};
+$("btn-solo-home").onclick=()=>{ show("v-home"); renderQuizList(); };
+
+/* ---------- 初期化 ---------- */
+const urlPin=new URLSearchParams(location.search).get("pin");
+if(urlPin) $("join-pin").value=urlPin;
+renderQuizList();
+</script>
+</body>
+</html>
