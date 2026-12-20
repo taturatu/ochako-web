@@ -19,8 +19,10 @@
 //   postMessage の null エラーで使えなくなる不具合の修正）を届けるための版上げ。
 // v12（2026-11-16）：設定パネルの温度ラベルを「温度（返しのばらつき）」に変更した版を届けるための版上げ。
 // v13（2026-11-24）：モデルを v5（step 279,680）へ差し替え。ヘッダ表記と軽量版のサイズ定数（従来値が実ファイルと不一致で軽量版が読み込みエラーになっていた）を実ファイルに合わせて修正した版を届けるための版上げ。
-const SHELL_CACHE = "ochako-shell-v14";
-const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./model-version.json", "./favicon.svg"];
+// v15（2026-12-21）：画像生成（自作DDPM・imgworker.js）を追加。imgworker.js を殻リソースに加え、
+// COEP ヘッダ付きで配信されるようにする（crossOriginIsolated なページではヘッダなしの Worker は起動できないため）。
+const SHELL_CACHE = "ochako-shell-v15";
+const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg"];
 const CDN_URLS = [
   "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js",
   "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort-wasm-simd-threaded.wasm",

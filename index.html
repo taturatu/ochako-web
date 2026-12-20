@@ -240,6 +240,19 @@
     .hero { padding:48px 20px 40px; }
     .modal .row label { width:128px; }
   }
+  /* 画像生成パネル */
+  #imgPanel { overflow-y:auto; padding:20px 16px 40px; }
+  .ig-wrap { max-width:560px; margin:0 auto; }
+  .ig-wrap h2 { margin:14px 0 8px; font-size:20px; }
+  .ig-wrap h3 { margin:18px 0 8px; font-size:14px; color:var(--text-2,#6b675f); }
+  .ig-note { font-size:13px; line-height:1.7; color:var(--text-2,#6b675f); }
+  .ig-chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .ig-chips button { border:1px solid var(--border-strong); background:var(--surface); color:var(--text); border-radius:999px; padding:7px 14px; font-size:13px; cursor:pointer; font-family:inherit; }
+  .ig-chips button.active { background:var(--accent,#b07d4f); border-color:var(--accent,#b07d4f); color:#fff; }
+  .ig-status { margin:14px 0 6px; font-size:13px; min-height:1.4em; }
+  .ig-bar { height:8px; border-radius:99px; background:var(--surface-2); overflow:hidden; margin-bottom:16px; }
+  .ig-bar > div { height:100%; width:0%; background:var(--accent,#b07d4f); transition:width .2s; }
+  #igCanvas { width:min(320px,82vw); height:auto; aspect-ratio:1; image-rendering:pixelated; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); display:block; margin:6px 0 12px; }
 </style>
 </head>
 <body>
@@ -362,6 +375,7 @@
       <a class="logo" href="#" id="sb-home"><span class="logo-mark">茶</span><span>おちゃこAI<small>v5 ・ step 279,680</small></span></a>
     </div>
     <button class="btn btn-primary sb-new" id="sb-newchat">＋ 新しいチャット</button>
+    <button class="btn btn-ghost sb-new" id="sb-imggen">🎨 画像生成</button>
     <div class="sb-list" id="convList"></div>
     <div class="sb-foot">
       <button class="user-chip" id="userChip">
@@ -428,6 +442,31 @@
       </div>
 
       <div id="log"></div>
+    </div>
+
+    <div id="imgPanel" class="hidden">
+      <div class="ig-wrap">
+        <button class="btn btn-ghost btn-sm" id="ig-back">← チャットに戻る</button>
+        <h2>🎨 画像生成（自作モデル）</h2>
+        <p class="ig-note">おちゃこの画像生成モデルは、既存モデルの流用ではなく、<b>ゼロから学習した完全自作の拡散モデル（DDPM）</b>です。生成はサーバーではなく、あなたのブラウザの中で行われます。出てくるのは <b>64×64ピクセル</b> の小さなイラストです。カテゴリごとにモデル（約63MB）を初回だけ読み込みます。</p>
+        <h3>カテゴリ</h3>
+        <div class="ig-chips" id="igCats"></div>
+        <h3>描くもの</h3>
+        <div class="ig-chips" id="igClasses"></div>
+        <h3>ステップ数（多いほど丁寧・遅い）</h3>
+        <div class="ig-chips" id="igSteps">
+          <button data-steps="15">15（速い）</button>
+          <button data-steps="25" class="active">25（標準）</button>
+          <button data-steps="40">40（じっくり）</button>
+        </div>
+        <p class="ig-note" id="igEta">目安：25ステップで約20秒〜1分ほどかかります（端末の速さで変わります）。</p>
+        <button class="btn btn-primary" id="igGo">生成する</button>
+        <div class="ig-status" id="igStatus"></div>
+        <div class="ig-bar"><div id="igProg"></div></div>
+        <canvas id="igCanvas" width="64" height="64"></canvas>
+        <div><button class="btn btn-ghost btn-sm hidden" id="igSave">画像を保存（256×256 PNG）</button></div>
+        <p class="ig-note">同じ条件でも、生成のたびに違う絵が出ます。</p>
+      </div>
     </div>
 
     <div id="bar"><div class="bar-in">
@@ -1499,6 +1538,133 @@ syncUserUI();
     await enterApp();
     setTimeout(() => { if (!started) startBtn.click(); }, 300);
   }
+})();
+</script>
+<script>
+/* ================= 画像生成パネル（自作DDPM・imgworker.js） ================= */
+(function () {
+  const IMG_ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/";
+  const CATS = [
+    { id: "scene", label: "ふうけい", classes: ["昼の空", "夕焼け", "夜空", "虹", "家と果物かご", "山と川", "海と島", "お城"] },
+    { id: "fruit", label: "くだもの", classes: ["りんご", "バナナ", "みかん", "ぶどう", "いちご", "すいか"] },
+    { id: "animal", label: "どうぶつ", classes: ["ねこ", "いぬ", "とり", "さかな", "うさぎ"] },
+    { id: "vehicle", label: "のりもの", classes: ["くるま", "でんしゃ", "ひこうき", "ふね", "じてんしゃ"] },
+    { id: "foodchar", label: "たべもの・キャラ", classes: ["ケーキ", "おにぎり", "アイスクリーム", "雪だるま", "ロボット"] },
+  ];
+  const $ig = (id) => document.getElementById(id);
+  const state = { phase: "scene", cls: 0, steps: 25, busy: false };
+  let worker = null;
+
+  function chipRow(el, items, activeIdx, onPick) {
+    el.innerHTML = "";
+    items.forEach((label, i) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (i === activeIdx) b.className = "active";
+      b.onclick = () => { onPick(i); };
+      el.appendChild(b);
+    });
+  }
+  function renderCats() {
+    chipRow($ig("igCats"), CATS.map((c) => c.label), CATS.findIndex((c) => c.id === state.phase), (i) => {
+      state.phase = CATS[i].id; state.cls = 0; renderCats(); renderClasses();
+    });
+  }
+  function renderClasses() {
+    const cat = CATS.find((c) => c.id === state.phase);
+    chipRow($ig("igClasses"), cat.classes, state.cls, (i) => { state.cls = i; renderClasses(); });
+  }
+  $ig("igSteps").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-steps]");
+    if (!b) return;
+    state.steps = parseInt(b.dataset.steps, 10);
+    $ig("igSteps").querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
+    $ig("igEta").textContent = state.steps === 15
+      ? "目安：15ステップで約10〜40秒ほどかかります（端末の速さで変わります）。"
+      : state.steps === 40
+        ? "目安：40ステップで約30秒〜1分半ほどかかります（端末の速さで変わります）。"
+        : "目安：25ステップで約20秒〜1分ほどかかります（端末の速さで変わります）。";
+  });
+
+  function openPanel() {
+    $ig("imgPanel").classList.remove("hidden");
+    $ig("scrollArea").style.display = "none";
+    $ig("bar").style.display = "none";
+    if (typeof closeSidebarMobile === "function") closeSidebarMobile();
+  }
+  function closePanel() {
+    $ig("imgPanel").classList.add("hidden");
+    $ig("scrollArea").style.display = "";
+    $ig("bar").style.display = "";
+  }
+  $ig("sb-imggen").addEventListener("click", openPanel);
+  $ig("ig-back").addEventListener("click", closePanel);
+  $ig("sb-newchat").addEventListener("click", closePanel);
+  $ig("convList").addEventListener("click", closePanel);
+
+  function setStatus(txt) { $ig("igStatus").textContent = txt; }
+  function setProg(ratio) { $ig("igProg").style.width = Math.round(ratio * 100) + "%"; }
+
+  $ig("igGo").addEventListener("click", () => {
+    if (state.busy) return;
+    state.busy = true;
+    $ig("igGo").disabled = true;
+    $ig("igSave").classList.add("hidden");
+    setProg(0);
+    setStatus("準備しています…");
+    if (!worker) {
+      worker = new Worker("imgworker.js");
+      worker.onmessage = (e) => {
+        const m = e.data;
+        if (m.type === "progress") {
+          if (m.stage === "load") setStatus(m.msg);
+          else { setStatus("生成中… " + m.cur + " / " + m.total + " ステップ"); setProg(m.cur / m.total); }
+        } else if (m.type === "done") {
+          const ctx = $ig("igCanvas").getContext("2d");
+          const img = new ImageData(new Uint8ClampedArray(m.rgba), 64, 64);
+          ctx.putImageData(img, 0, 0);
+          setProg(1);
+          setStatus("できました！（" + (m.ms / 1000).toFixed(1) + "秒）");
+          $ig("igSave").classList.remove("hidden");
+          state.busy = false;
+          $ig("igGo").disabled = false;
+        } else if (m.type === "error") {
+          setStatus("うまくいきませんでした：" + m.message);
+          setProg(0);
+          state.busy = false;
+          $ig("igGo").disabled = false;
+        }
+      };
+      worker.onerror = (err) => {
+        setStatus("うまくいきませんでした：" + (err.message || "ワーカーの読み込みに失敗しました"));
+        state.busy = false;
+        $ig("igGo").disabled = false;
+      };
+    }
+    worker.postMessage({
+      type: "generate", phase: state.phase, cls: state.cls, steps: state.steps,
+      seed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0,
+      ortBase: IMG_ORT_BASE,
+    });
+  });
+
+  $ig("igSave").addEventListener("click", () => {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage($ig("igCanvas"), 0, 0, 256, 256);
+    c.toBlob((blob) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "ochako-gazo.png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }, "image/png");
+  });
+
+  renderCats();
+  renderClasses();
 })();
 </script>
 </body>
