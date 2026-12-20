@@ -3,99 +3,467 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>おちゃこAI（ブラウザ版）</title>
+<title>おちゃこAI — ブラウザで動く自作AI</title>
+<meta name="description" content="おちゃこAIは、約6,360万パラメータの自作Transformerをあなたのブラウザの中だけで動かすAIです。サーバーに文章を送らず、その場で会話できます。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="おちゃこAI">
+<meta property="og:description" content="ブラウザの中だけで動く自作Transformer AI。サーバーに文章を送らず、その場で会話できます。">
+<meta property="og:url" content="https://taturatu.github.io/ochako-web/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-  :root { color-scheme: light; }
-  body { margin:0; font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", sans-serif; background:#f7f5f2; color:#1f1e1c; }
-  header { padding:14px 16px; background:#fff; border-bottom:1px solid #e5e1da; font-weight:700; display:flex; align-items:center; gap:10px; }
-  #newchat { margin-left:auto; padding:9px 14px; border-radius:999px; border:1px solid #cfc9bf; background:#fff; font-size:14px; font-weight:400; cursor:pointer; font-family:inherit; }
-  #newchat:active { background:#f0ede6; }
-  header small { display:block; font-weight:400; color:#6b675f; margin-top:2px; }
-  .banner { max-width:760px; margin:16px auto 0; padding:14px 16px; border-radius:14px; display:none; }
+  :root {
+    color-scheme: light;
+    --bg:#f7f5f2; --surface:#ffffff; --surface-2:#f0ede6; --border:#e5e1da; --border-strong:#cfc9bf;
+    --text:#1f1e1c; --text-2:#44413c; --text-3:#6b675f; --text-4:#9a958a;
+    --brand:#2f6f4f; --brand-dark:#265c40; --brand-soft:#eef5f0; --user-bubble:#e8f0e9;
+    --danger:#b0483a; --warn-bg:#fdf6e3; --warn-border:#e3d29b; --info-bg:#e8f0fb; --info-border:#b8cfee; --info-btn:#2b5ea7;
+    --shadow:0 8px 30px rgba(31,30,28,.10); --radius:14px;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg:#191817; --surface:#232120; --surface-2:#2c2a28; --border:#3a3733; --border-strong:#55504a;
+    --text:#f2f0ec; --text-2:#d8d4cc; --text-3:#a8a399; --text-4:#7d786f;
+    --brand:#4cae7c; --brand-dark:#3d9267; --brand-soft:#22302a; --user-bubble:#26392d;
+    --danger:#d4695b; --warn-bg:#3a3320; --warn-border:#6b5f33; --info-bg:#22314a; --info-border:#3d5a8a; --info-btn:#5b8bd4;
+    --shadow:0 8px 30px rgba(0,0,0,.45);
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","Hiragino Kaku Gothic ProN",system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; }
+  button { font-family:inherit; cursor:pointer; }
+  input, textarea, select { font-family:inherit; }
+  a { color:var(--brand); }
+  .hidden { display:none !important; }
+
+  /* ===== 共通ボタン ===== */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:11px 22px; border-radius:999px; border:1px solid transparent; font-size:15px; font-weight:600; text-decoration:none; transition:background .15s, border-color .15s; }
+  .btn-primary { background:var(--brand); color:#fff; }
+  .btn-primary:hover { background:var(--brand-dark); }
+  .btn-ghost { background:var(--surface); border-color:var(--border-strong); color:var(--text); }
+  .btn-ghost:hover { background:var(--surface-2); }
+  .btn-sm { padding:8px 16px; font-size:14px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+
+  /* ===== ロゴ ===== */
+  .logo { display:inline-flex; align-items:center; gap:10px; font-weight:800; font-size:19px; letter-spacing:.02em; color:var(--text); text-decoration:none; }
+  .logo-mark { width:34px; height:34px; border-radius:10px; background:var(--brand); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none; }
+  .logo small { display:block; font-size:11px; font-weight:400; color:var(--text-3); letter-spacing:0; }
+
+  /* ===== ランディング ===== */
+  #view-landing { min-height:100%; display:flex; flex-direction:column; }
+  .lp-header { position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }
+  .lp-header-in { max-width:1080px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; gap:12px; }
+  .lp-header nav { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  .hero { max-width:1080px; margin:0 auto; padding:72px 20px 56px; text-align:center; }
+  .hero-badge { display:inline-block; padding:5px 14px; border-radius:999px; background:var(--brand-soft); color:var(--brand); font-size:13px; font-weight:700; margin-bottom:22px; }
+  .hero h1 { font-size:clamp(34px,6vw,56px); line-height:1.25; margin:0 0 18px; font-weight:800; }
+  .hero h1 .accent { color:var(--brand); }
+  .hero p.lead { font-size:clamp(15px,2.4vw,18px); line-height:1.9; color:var(--text-2); max-width:640px; margin:0 auto 32px; }
+  .hero-cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .hero-note { margin-top:16px; font-size:13px; color:var(--text-4); }
+  .lp-section { max-width:1080px; margin:0 auto; padding:36px 20px; width:100%; }
+  .lp-section h2 { font-size:26px; margin:0 0 8px; font-weight:800; }
+  .lp-section .sub { color:var(--text-3); font-size:15px; line-height:1.8; margin:0 0 24px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; }
+  .card .icon { font-size:26px; margin-bottom:10px; }
+  .card h3 { margin:0 0 8px; font-size:16px; }
+  .card p { margin:0; font-size:14px; line-height:1.8; color:var(--text-2); }
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; counter-reset:step; }
+  .step { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; }
+  .step .num { width:30px; height:30px; border-radius:50%; background:var(--brand); color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; margin-bottom:12px; }
+  .step h3 { margin:0 0 6px; font-size:15px; }
+  .step p { margin:0; font-size:14px; line-height:1.8; color:var(--text-2); }
+  .spec-table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; font-size:14px; }
+  .spec-table th, .spec-table td { padding:13px 16px; text-align:left; border-bottom:1px solid var(--border); vertical-align:top; line-height:1.7; }
+  .spec-table tr:last-child th, .spec-table tr:last-child td { border-bottom:0; }
+  .spec-table th { width:180px; color:var(--text-3); font-weight:600; background:var(--surface-2); }
+  .honest { background:var(--warn-bg); border:1px solid var(--warn-border); border-radius:var(--radius); padding:20px 22px; font-size:14px; line-height:1.9; }
+  .honest h3 { margin:0 0 8px; font-size:15px; }
+  .honest p { margin:0; }
+  footer.lp-footer { margin-top:auto; border-top:1px solid var(--border); }
+  .lp-footer-in { max-width:1080px; margin:0 auto; padding:26px 20px; display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center; font-size:13px; color:var(--text-3); }
+  .lp-footer-in .spacer { flex:1; }
+
+  /* ===== 認証 ===== */
+  #view-auth { min-height:100%; display:flex; flex-direction:column; }
+  .auth-wrap { flex:1; display:flex; align-items:center; justify-content:center; padding:32px 16px; }
+  .auth-card { width:100%; max-width:420px; background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:32px 28px; box-shadow:var(--shadow); }
+  .auth-card .logo { margin-bottom:6px; }
+  .auth-card h1 { font-size:22px; margin:14px 0 4px; }
+  .auth-card .sub { font-size:14px; color:var(--text-3); margin:0 0 20px; line-height:1.7; }
+  .auth-tabs { display:flex; background:var(--surface-2); border-radius:999px; padding:4px; margin-bottom:22px; }
+  .auth-tabs button { flex:1; border:0; background:transparent; padding:9px; border-radius:999px; font-size:14px; font-weight:600; color:var(--text-3); }
+  .auth-tabs button.active { background:var(--surface); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  .field { margin-bottom:16px; }
+  .field label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
+  .field input { width:100%; padding:12px 14px; border:1px solid var(--border-strong); border-radius:10px; font-size:16px; background:var(--surface); color:var(--text); }
+  .field input:focus { outline:2px solid var(--brand); outline-offset:0; border-color:transparent; }
+  .field .hint { font-size:12px; color:var(--text-4); margin-top:5px; line-height:1.6; }
+  .auth-error { display:none; background:#fbeae7; border:1px solid #eec5bd; color:#8c2f22; border-radius:10px; padding:11px 14px; font-size:14px; line-height:1.6; margin-bottom:16px; }
+  html[data-theme="dark"] .auth-error { background:#40231e; border-color:#6e3a30; color:#f0b8ac; }
+  .auth-error.show { display:block; }
+  .auth-submit { width:100%; padding:13px; font-size:16px; }
+  .auth-note { font-size:12px; color:var(--text-3); line-height:1.8; margin-top:18px; background:var(--surface-2); border-radius:10px; padding:12px 14px; }
+  .auth-alt { text-align:center; margin-top:18px; font-size:14px; color:var(--text-3); }
+  .text-btn { background:none; border:0; color:var(--brand); font-size:inherit; font-weight:600; padding:0; }
+  .back-link { display:inline-block; margin:18px 20px 0; font-size:14px; color:var(--text-3); text-decoration:none; }
+  .back-link:hover { color:var(--text); }
+
+  /* ===== チャットアプリ ===== */
+  #view-app { height:100dvh; display:flex; overflow:hidden; }
+  #sidebar { width:280px; flex:none; background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:30; }
+  .sb-head { padding:16px; display:flex; align-items:center; gap:8px; }
+  .sb-new { margin:0 16px 12px; width:calc(100% - 32px); }
+  .sb-list { flex:1; overflow-y:auto; padding:0 8px; }
+  .sb-list .empty { padding:18px 10px; font-size:13px; color:var(--text-4); line-height:1.7; text-align:center; }
+  .conv-item { display:flex; align-items:center; gap:6px; padding:10px; border-radius:10px; cursor:pointer; margin-bottom:2px; }
+  .conv-item:hover { background:var(--surface-2); }
+  .conv-item.active { background:var(--brand-soft); }
+  .conv-item .ttl { flex:1; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .conv-item .date { font-size:11px; color:var(--text-4); flex:none; }
+  .conv-item .acts { display:none; gap:2px; flex:none; }
+  .conv-item:hover .acts, .conv-item.active .acts { display:flex; }
+  .icon-btn { border:0; background:transparent; color:var(--text-3); width:28px; height:28px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; font-size:14px; flex:none; }
+  .icon-btn:hover { background:var(--surface-2); color:var(--text); }
+  .sb-foot { border-top:1px solid var(--border); padding:12px 16px; }
+  .user-chip { display:flex; align-items:center; gap:10px; width:100%; background:none; border:0; padding:6px; border-radius:10px; text-align:left; color:var(--text); }
+  .user-chip:hover { background:var(--surface-2); }
+  .avatar { width:34px; height:34px; border-radius:50%; background:var(--brand); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; flex:none; }
+  .user-chip .who { flex:1; min-width:0; }
+  .user-chip .who .nm { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .user-chip .who .em { font-size:12px; color:var(--text-4); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #userMenu { position:fixed; z-index:60; background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); padding:6px; min-width:220px; display:none; }
+  #userMenu.open { display:block; }
+  #userMenu button { display:flex; width:100%; align-items:center; gap:10px; padding:10px 12px; border:0; background:none; border-radius:8px; font-size:14px; color:var(--text); text-align:left; }
+  #userMenu button:hover { background:var(--surface-2); }
+  #userMenu .sep { height:1px; background:var(--border); margin:6px 4px; }
+  #main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .app-header { padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+  .app-header .ttl { font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .app-header small { display:block; font-weight:400; color:var(--text-3); font-size:12px; margin-top:1px; }
+  .app-header .spacer { flex:1; }
+  #menuBtn { display:none; }
+  #scrim { display:none; }
+  .banner { max-width:760px; width:calc(100% - 32px); margin:14px auto 0; padding:14px 16px; border-radius:var(--radius); display:none; }
   .banner p { margin:0 0 10px; font-size:14px; line-height:1.6; }
-  .banner button { padding:10px 16px; border-radius:10px; border:1px solid #cfc9bf; background:#fff; font-size:14px; cursor:pointer; font-family:inherit; margin-right:8px; }
-  #modelUpdate { background:#fdf6e3; border:1px solid #e3d29b; }
-  #modelUpdate #mu-now { background:#2f6f4f; color:#fff; border:0; }
-  #swUpdate { background:#e8f0fb; border:1px solid #b8cfee; }
-  #swUpdate #sw-now { background:#2b5ea7; color:#fff; border:0; }
-  #setup { max-width:760px; margin:16px auto 0; padding:16px; background:#fff; border:1px solid #e5e1da; border-radius:14px; }
-  #setup h2 { margin:0 0 8px; font-size:16px; }
-  #setup p { margin:6px 0; font-size:14px; color:#44413c; line-height:1.6; }
-  .opt { display:block; padding:10px 12px; border:1px solid #cfc9bf; border-radius:12px; margin:8px 0; cursor:pointer; font-size:15px; }
-  .opt small { display:block; color:#6b675f; margin-top:2px; font-size:13px; }
-  .opt:has(input:checked) { border-color:#2f6f4f; background:#eef5f0; }
-  #start { padding:12px 24px; border-radius:12px; border:0; background:#2f6f4f; color:#fff; font-size:16px; margin-top:8px; }
+  .banner button { padding:9px 15px; border-radius:10px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); font-size:14px; margin-right:8px; }
+  #modelUpdate { background:var(--warn-bg); border:1px solid var(--warn-border); }
+  #modelUpdate #mu-now { background:var(--brand); color:#fff; border:0; }
+  #swUpdate { background:var(--info-bg); border:1px solid var(--info-border); }
+  #swUpdate #sw-now { background:var(--info-btn); color:#fff; border:0; }
+  #scrollArea { flex:1; overflow-y:auto; }
+  #setup { max-width:720px; margin:22px auto; padding:24px; background:var(--surface); border:1px solid var(--border); border-radius:18px; width:calc(100% - 32px); }
+  #setup h2 { margin:0 0 8px; font-size:19px; }
+  #setup p { margin:6px 0; font-size:14px; color:var(--text-2); line-height:1.7; }
+  #setup h3 { font-size:14px; margin:16px 0 4px; }
+  .opt { display:block; padding:12px 14px; border:1px solid var(--border-strong); border-radius:12px; margin:8px 0; cursor:pointer; font-size:15px; }
+  .opt small { display:block; color:var(--text-3); margin-top:3px; font-size:13px; line-height:1.6; }
+  .opt:has(input:checked) { border-color:var(--brand); background:var(--brand-soft); }
+  #start { padding:13px 26px; border-radius:12px; border:0; background:var(--brand); color:#fff; font-size:16px; font-weight:600; margin-top:10px; }
   #start:disabled { opacity:.5; }
-  #delcache { padding:8px 14px; border-radius:10px; border:1px solid #cfc9bf; background:#fff; font-size:13px; margin-left:8px; display:none; }
-  #setupStatus { margin-top:10px; font-size:13px; color:#6b675f; }
-  #tips { margin-top:8px; font-size:13px; color:#8a857a; min-height:1.4em; }
-  #log { max-width:760px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
-  .msg { padding:10px 14px; border-radius:14px; white-space:pre-wrap; line-height:1.6; max-width:85%; }
-  .user { background:#e8f0e9; align-self:flex-end; }
-  .bot { background:#fff; border:1px solid #e5e1da; align-self:flex-start; }
-  .meta { align-self:flex-start; font-size:11px; color:#9a958a; margin-top:-6px; }
-  #bar { position:sticky; bottom:0; background:#f7f5f2; padding:12px 16px; }
-  #bar div { max-width:760px; margin:0 auto; display:flex; gap:8px; }
-  #inp { flex:1; padding:12px; border-radius:12px; border:1px solid #cfc9bf; font-size:16px; }
-  #send { padding:12px 20px; border-radius:12px; border:0; background:#2f6f4f; color:#fff; font-size:16px; }
-  #send.stop { background:#b0483a; }
+  #delcache { padding:9px 15px; border-radius:10px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); font-size:13px; margin-left:8px; display:none; }
+  #setupStatus { margin-top:12px; font-size:13px; color:var(--text-3); line-height:1.7; }
+  #tips { margin-top:8px; font-size:13px; color:var(--text-4); min-height:1.4em; line-height:1.7; }
+  #log { max-width:760px; margin:0 auto; padding:20px 16px 8px; display:flex; flex-direction:column; gap:10px; }
+  .msg-wrap { display:flex; flex-direction:column; max-width:85%; }
+  .msg-wrap.user { align-self:flex-end; align-items:flex-end; }
+  .msg-wrap.bot { align-self:flex-start; align-items:flex-start; }
+  .msg { padding:11px 15px; border-radius:16px; white-space:pre-wrap; line-height:1.7; font-size:15px; word-break:break-word; }
+  .msg.user { background:var(--user-bubble); border-bottom-right-radius:6px; }
+  .msg.bot { background:var(--surface); border:1px solid var(--border); border-bottom-left-radius:6px; }
+  .msg-tools { display:flex; gap:2px; margin-top:3px; opacity:0; transition:opacity .15s; }
+  .msg-wrap:hover .msg-tools, .msg-wrap:focus-within .msg-tools { opacity:1; }
+  .msg-tools button { border:0; background:transparent; color:var(--text-4); font-size:12px; padding:4px 8px; border-radius:6px; }
+  .msg-tools button:hover { background:var(--surface-2); color:var(--text); }
+  .meta { font-size:11px; color:var(--text-4); margin-top:3px; }
+  .empty-state { max-width:560px; margin:8vh auto 0; text-align:center; padding:0 20px; }
+  .empty-state .logo-mark { width:56px; height:56px; border-radius:16px; font-size:30px; margin-bottom:16px; }
+  .empty-state h2 { font-size:23px; margin:0 0 8px; }
+  .empty-state p { color:var(--text-3); font-size:14px; line-height:1.8; margin:0 0 22px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  .chip { padding:9px 15px; border-radius:999px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); font-size:14px; }
+  .chip:hover { background:var(--surface-2); }
+  #bar { border-top:1px solid var(--border); background:var(--surface); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  #bar .bar-in { max-width:760px; margin:0 auto; }
+  .composer { display:flex; gap:8px; align-items:flex-end; background:var(--bg); border:1px solid var(--border-strong); border-radius:16px; padding:8px; }
+  .composer:focus-within { border-color:var(--brand); }
+  #inp { flex:1; border:0; background:transparent; resize:none; font-size:16px; line-height:1.5; max-height:140px; padding:7px 6px; color:var(--text); }
+  #inp:focus { outline:none; }
+  #send { padding:11px 20px; border-radius:12px; border:0; background:var(--brand); color:#fff; font-size:15px; font-weight:600; flex:none; }
+  #send.stop { background:var(--danger); }
   #send:disabled { opacity:.5; }
-  #settings { max-width:760px; margin:12px auto 0; padding:16px; background:#fff; border:1px solid #e5e1da; border-radius:14px; display:none; }
-  #settings.open { display:block; }
-  #settings h2 { margin:0 0 6px; font-size:16px; }
-  #settings h3 { margin:16px 0 4px; font-size:14px; }
-  #settings .row { display:flex; align-items:center; gap:10px; margin:10px 0; font-size:14px; }
-  #settings .row label { width:150px; flex:none; }
-  #settings .row input[type=range] { flex:1; }
-  #settings .row select { flex:1; padding:8px; border-radius:8px; border:1px solid #cfc9bf; font-family:inherit; font-size:14px; }
-  #settings .row .val { width:44px; text-align:right; font-variant-numeric:tabular-nums; }
-  #settings .note { font-size:12px; color:#6b675f; line-height:1.6; }
-  #settings button { padding:9px 14px; border-radius:10px; border:1px solid #cfc9bf; background:#fff; font-size:14px; cursor:pointer; font-family:inherit; margin-right:8px; margin-bottom:6px; }
-  #settings button.preset { background:#eef5f0; }
-  #gear { padding:9px 14px; border-radius:999px; border:1px solid #cfc9bf; background:#fff; font-size:14px; font-weight:400; cursor:pointer; font-family:inherit; }
-  #status { max-width:760px; margin:8px auto 0; font-size:13px; color:#6b675f; }
+  #modeBar { display:flex; align-items:center; gap:12px; margin-bottom:9px; flex-wrap:wrap; }
+  #modeBar .seg { display:inline-flex; background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:3px; }
+  #modeBar .seg button { border:0; background:transparent; padding:7px 15px; border-radius:999px; font-size:13px; font-weight:600; color:var(--text-3); }
+  #modeBar .seg button.active { background:var(--surface); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.14); }
+  #modeNote { font-size:12px; color:var(--text-4); display:none; line-height:1.6; }
+  #modeBar.deep #modeNote { display:inline; }
+  .deep-card { align-self:flex-start; max-width:92%; width:100%; background:var(--surface); border:1px solid var(--border); border-radius:16px; border-bottom-left-radius:6px; padding:13px 15px; }
+  .deep-card .dc-head { font-size:13px; font-weight:700; color:var(--brand); margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+  .deep-step { border-top:1px solid var(--border); padding:8px 0; }
+  .deep-step:first-of-type { border-top:0; }
+  .deep-step .ds-title { font-size:13px; font-weight:600; display:flex; gap:8px; align-items:center; }
+  .deep-step .ds-status { margin-left:auto; font-size:12px; color:var(--text-4); font-weight:400; }
+  .deep-step details { margin-top:5px; }
+  .deep-step summary { font-size:12px; color:var(--text-3); cursor:pointer; }
+  .deep-step .ds-body { font-size:13px; line-height:1.7; color:var(--text-2); white-space:pre-wrap; margin-top:5px; background:var(--surface-2); border-radius:10px; padding:9px 11px; max-height:220px; overflow-y:auto; }
+  .bar-meta { display:flex; justify-content:space-between; gap:12px; margin-top:7px; font-size:12px; color:var(--text-4); }
+  #status { flex:1; min-height:1.2em; }
+  #charCount { flex:none; font-variant-numeric:tabular-nums; }
+
+  /* ===== モーダル（設定・アカウント） ===== */
+  .modal-bg { position:fixed; inset:0; background:rgba(20,18,16,.45); z-index:80; display:none; align-items:flex-start; justify-content:center; overflow-y:auto; padding:28px 14px; }
+  .modal-bg.open { display:flex; }
+  .modal { background:var(--surface); border-radius:18px; width:100%; max-width:640px; padding:26px; box-shadow:var(--shadow); }
+  .modal h2 { margin:0 0 6px; font-size:18px; display:flex; align-items:center; }
+  .modal h2 .x { margin-left:auto; }
+  .modal h3 { margin:20px 0 4px; font-size:14px; }
+  .modal .row { display:flex; align-items:center; gap:10px; margin:11px 0; font-size:14px; }
+  .modal .row label { width:168px; flex:none; }
+  .modal .row input[type=range] { flex:1; }
+  .modal .row select, .modal .row input[type=text] { flex:1; padding:9px 11px; border-radius:8px; border:1px solid var(--border-strong); font-size:14px; background:var(--surface); color:var(--text); min-width:0; }
+  .modal .row .val { width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+  .modal .note { font-size:12px; color:var(--text-3); line-height:1.7; }
+  .modal .mbtn { padding:9px 15px; border-radius:10px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); font-size:14px; margin-right:8px; margin-bottom:6px; }
+  .modal .mbtn.preset { background:var(--brand-soft); }
+  .modal .mbtn.danger { color:var(--danger); border-color:var(--danger); }
+
+  @media (max-width: 760px) {
+    #sidebar { position:fixed; top:0; bottom:0; left:0; transform:translateX(-100%); transition:transform .22s ease; box-shadow:var(--shadow); }
+    #sidebar.open { transform:translateX(0); }
+    #scrim { position:fixed; inset:0; background:rgba(20,18,16,.4); z-index:25; }
+    #scrim.open { display:block; }
+    #menuBtn { display:inline-flex; }
+    .msg-wrap { max-width:92%; }
+    .hero { padding:48px 20px 40px; }
+    .modal .row label { width:128px; }
+  }
 </style>
 </head>
 <body>
-<header><div>おちゃこAI（ブラウザ版）<small>自作Transformer（約6,360万パラメータ）をブラウザ上だけで動かしています。step 279,680 / デコード条件 B1.5</small></div><button id="newchat">＋ 新しいチャット</button><button id="gear">⚙ 設定</button></header>
 
-<div id="swUpdate" class="banner">
-  <p>サイトの更新があります。更新しても会話とモデルはそのまま残ります。</p>
-  <button id="sw-now">更新する</button>
-  <button id="sw-later">あとで</button>
+<!-- ================= ランディング ================= -->
+<div id="view-landing">
+  <div class="lp-header"><div class="lp-header-in">
+    <a class="logo" href="./"><span class="logo-mark">茶</span><span>おちゃこAI</span></a>
+    <nav>
+      <button class="btn btn-ghost btn-sm" id="lp-login">ログイン</button>
+      <button class="btn btn-primary btn-sm" id="lp-signup">アカウント作成</button>
+    </nav>
+  </div></div>
+
+  <section class="hero">
+    <span class="hero-badge">ブラウザで動く自作AI ・ v5</span>
+    <h1>サーバーに送らない、<br><span class="accent">ブラウザの中だけ</span>で考えるAI。</h1>
+    <p class="lead">おちゃこAIは、約6,360万パラメータの自作Transformerをあなたの端末のブラウザ上だけで動かすAIです。入力した文章がサーバーに送られることはありません。ダウンロードも、大きなAIからの蒸留もしていない、ゼロから学習したモデルです。</p>
+    <div class="hero-cta">
+      <button class="btn btn-primary" id="lp-cta-signup">無料でアカウント作成</button>
+      <button class="btn btn-ghost" id="lp-cta-open">ログインして使う</button>
+      <button class="btn btn-ghost" id="lp-cta-guest">ゲストとして試す</button>
+    </div>
+    <p class="hero-note">アカウントは Cloudflare 上に保存され、別の端末からもログインできます。ゲスト利用では会話は保存されません。</p>
+  </section>
+
+  <section class="lp-section">
+    <h2>特徴</h2>
+    <p class="sub">大きなAIの力を借りず、小さな自作モデルが端末の中で完結して動くことにこだわりました。</p>
+    <div class="cards">
+      <div class="card"><div class="icon">🔒</div><h3>プライバシー</h3><p>推論はすべてあなたの端末の中で行われます。会話の文章が外部のサーバーに送信されることはありません。</p></div>
+      <div class="card"><div class="icon">🧠</div><h3>完全自作のモデル</h3><p>アーキテクチャも学習もゼロから。文字単位で読み書きする小さなTransformer（約6,360万パラメータ）です。</p></div>
+      <div class="card"><div class="icon">⚡</div><h3>端末で高速に</h3><p>KVキャッシュで前回の計算を再利用し、2ターン目以降の応答を速くしています。軽量版はINT8量子化で約78MBです。</p></div>
+      <div class="card"><div class="icon">📴</div><h3>オフラインでも</h3><p>モデルをブラウザに保存しておけば、次回からはダウンロードなし。機内モードでも開けます。</p></div>
+      <div class="card"><div class="icon">🎛️</div><h3>調整できる生成</h3><p>温度・top_k・繰り返しペナルティなどを設定で変えられます。「堅実」「バランス」「ひらめき」のプリセット付きです。</p></div>
+      <div class="card"><div class="icon">💬</div><h3>会話の保存</h3><p>アカウントを作ると、会話履歴がアカウントごとにこの端末へ保存され、続きから話せます。</p></div>
+    </div>
+  </section>
+
+  <section class="lp-section">
+    <h2>使い方</h2>
+    <p class="sub">はじめてのときだけ、モデルの読み込みが必要です。</p>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><h3>アカウント作成（任意）</h3><p>名前・メールアドレス・パスワードで登録します。会話を保存したい人向けです。ゲストでもそのまま試せます。</p></div>
+      <div class="step"><div class="num">2</div><h3>モデルを読み込む</h3><p>標準（約258MB）か軽量（約78MB）を選びます。ブラウザに保存すれば、次回からは読み込み不要です。Wi-Fi環境がおすすめです。</p></div>
+      <div class="step"><div class="num">3</div><h3>話しかける</h3><p>読み込みが終わったら、そのまま会話できます。設定から返事の性格も変えられます。</p></div>
+    </div>
+  </section>
+
+  <section class="lp-section">
+    <h2>モデルについて</h2>
+    <p class="sub">現在公開しているモデルの正確な情報です。</p>
+    <table class="spec-table">
+      <tr><th>モデル</th><td>おちゃこAI v5（自作Transformer、約6,360万パラメータ）</td></tr>
+      <tr><th>学習ステップ</th><td>step 279,680</td></tr>
+      <tr><th>デコード条件</th><td>B1.5（標準プリセット：温度 0.65 / top_k 40 / 繰り返しペナルティ 1.15）</td></tr>
+      <tr><th>標準モデル</th><td>FP32フルモデル・約258MB（270,405,256 バイト）</td></tr>
+      <tr><th>軽量モデル</th><td>INT8量子化＋KVキャッシュ版・約78MB（81,367,965 バイト）</td></tr>
+      <tr><th>トークナイザ</th><td>文字単位（1文字ずつ読んで、1文字ずつ返事を作ります）</td></tr>
+      <tr><th>実行場所</th><td>あなたのブラウザ内のみ（ONNX Runtime Web）。サーバー側での推論は行いません。</td></tr>
+      <tr><th>アカウント基盤</th><td>Cloudflare Workers + KV（アカウントと会話履歴の保存のみ。推論には使いません）</td></tr>
+    </table>
+  </section>
+
+  <section class="lp-section">
+    <h2>アカウントについて</h2>
+    <div class="honest">
+      <h3>正直にお伝えします</h3>
+      <p>アカウントは <b>Cloudflare（Workers＋KV）のサーバー側に保存</b> されます。パスワードは平文では保存せず、PBKDF2 でハッシュ化して保存します。ログインすれば、別の端末やブラウザからも同じアカウントで会話の続きを話せます。会話履歴もアカウントに紐づけて保存されるため、<b>履歴保存の目的で会話内容が Cloudflare へ送信・保存されます</b>（AIの推論＝返事の生成そのものは、これまでどおりあなたの端末の中で完結します）。なお、パスワードを忘れた場合の再発行機能はまだありません。大切な情報は会話に書かないでください。</p>
+    </div>
+  </section>
+
+  <footer class="lp-footer"><div class="lp-footer-in">
+    <span>おちゃこAI v5 ・ step 279,680</span>
+    <span>自作Transformer（約6,360万パラメータ）</span>
+    <span class="spacer"></span>
+    <span>推論はすべてブラウザ内で完結します</span>
+  </div></footer>
 </div>
 
-<div id="modelUpdate" class="banner">
-  <p id="mu-text"></p>
-  <button id="mu-now">今すぐ更新する</button>
-  <button id="mu-later">あとで</button>
+<!-- ================= 認証 ================= -->
+<div id="view-auth" class="hidden">
+  <a class="back-link" href="#" id="auth-back">← トップへ戻る</a>
+  <div class="auth-wrap"><div class="auth-card">
+    <span class="logo"><span class="logo-mark">茶</span><span>おちゃこAI</span></span>
+    <h1 id="auth-title">おかえりなさい</h1>
+    <p class="sub" id="auth-sub">ログインすると、保存した会話の続きから話せます。</p>
+    <div class="auth-tabs">
+      <button id="tab-login" class="active">ログイン</button>
+      <button id="tab-signup">アカウント作成</button>
+    </div>
+    <div class="auth-error" id="auth-error"></div>
+    <form id="auth-form" novalidate>
+      <div class="field hidden" id="field-name">
+        <label for="auth-name">名前（表示名）</label>
+        <input id="auth-name" type="text" autocomplete="name" maxlength="30" placeholder="例：たろう">
+      </div>
+      <div class="field">
+        <label for="auth-email">メールアドレス</label>
+        <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com">
+      </div>
+      <div class="field">
+        <label for="auth-pass">パスワード</label>
+        <input id="auth-pass" type="password" autocomplete="current-password" placeholder="パスワード">
+        <div class="hint hidden" id="pass-hint">6文字以上で入力してください。この端末の中にだけ、ハッシュ化して保存されます。</div>
+      </div>
+      <button type="submit" class="btn btn-primary auth-submit" id="auth-submit">ログイン</button>
+    </form>
+    <div class="auth-note">アカウントは <b>Cloudflare 上に保存</b> されます。パスワードはハッシュ化して保存し、平文では保存しません。会話履歴はアカウントに紐づけて保存されます。</div>
+    <p class="auth-alt" id="auth-alt">アカウントがまだの方は <button type="button" class="text-btn" id="auth-alt-btn">アカウント作成</button></p>
+    <p class="auth-alt">または <button type="button" class="text-btn" id="auth-guest">ゲストとして試す</button>（会話は保存されません）</p>
+  </div></div>
 </div>
 
-<div id="setup">
-  <h2>モデルの読み込み</h2>
-  <p>おちゃこは、サーバーではなく <b>あなたのブラウザの中だけ</b> で動く自作AIです。使う前にAIモデルを読み込みます。Wi-Fi環境がおすすめです。</p>
-  <h3 style="font-size:14px;margin:12px 0 4px;">モデルの種類</h3>
-  <label class="opt"><input type="radio" name="model" value="standard"> 標準（高精度・約258MB）
-    <small>FP32のフルモデル。いちばん高精度です。</small></label>
-  <label class="opt"><input type="radio" name="model" value="light"> 軽量（高速・約78MB）
-    <small>INT8量子化＋KVキャッシュ版。ダウンロードも生成も速く、スマホ・Chromebook向きです。</small></label>
-  <h3 style="font-size:14px;margin:12px 0 4px;">読み込み方法</h3>
-  <label class="opt"><input type="radio" name="mode" value="cache" checked> ブラウザに保存して使う
-    <small>初回だけダウンロードして、この端末のブラウザに保存します。次回からはダウンロードなしで、すぐ使えます。機内モードでも開けます。</small></label>
-  <label class="opt"><input type="radio" name="mode" value="fresh"> 毎回ダウンロードする
-    <small>保存はしません。開くたびにダウンロードします。</small></label>
-  <button id="start">読み込み開始</button>
-  <button id="delcache">保存済みモデルを削除</button>
-  <div id="setupStatus"></div>
-  <div id="tips"></div>
+<!-- ================= チャットアプリ ================= -->
+<div id="view-app" class="hidden">
+  <div id="scrim"></div>
+  <aside id="sidebar">
+    <div class="sb-head">
+      <a class="logo" href="#" id="sb-home"><span class="logo-mark">茶</span><span>おちゃこAI<small>v5 ・ step 279,680</small></span></a>
+    </div>
+    <button class="btn btn-primary sb-new" id="sb-newchat">＋ 新しいチャット</button>
+    <div class="sb-list" id="convList"></div>
+    <div class="sb-foot">
+      <button class="user-chip" id="userChip">
+        <span class="avatar" id="userAvatar">？</span>
+        <span class="who"><span class="nm" id="userName">ゲスト</span><br><span class="em" id="userEmail">ログインしていません</span></span>
+        <span aria-hidden="true">⋯</span>
+      </button>
+    </div>
+  </aside>
+
+  <div id="main">
+    <div class="app-header">
+      <button class="icon-btn" id="menuBtn" aria-label="メニュー">☰</button>
+      <div style="min-width:0">
+        <span class="ttl" id="chatTitle">新しいチャット</span>
+        <small id="chatSub">モデル未読み込み</small>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" id="newchat">＋ 新規</button>
+      <button class="btn btn-ghost btn-sm" id="gear">⚙ 設定</button>
+    </div>
+
+    <div id="scrollArea">
+      <div id="swUpdate" class="banner">
+        <p>サイトの更新があります。更新しても会話とモデルはそのまま残ります。</p>
+        <button id="sw-now">更新する</button>
+        <button id="sw-later">あとで</button>
+      </div>
+      <div id="modelUpdate" class="banner">
+        <p id="mu-text"></p>
+        <button id="mu-now">今すぐ更新する</button>
+        <button id="mu-later">あとで</button>
+      </div>
+
+      <div id="setup">
+        <h2>モデルの読み込み</h2>
+        <p>おちゃこは、サーバーではなく <b>あなたのブラウザの中だけ</b> で動く自作AIです。使う前にAIモデルを読み込みます。Wi-Fi環境がおすすめです。</p>
+        <h3>モデルの種類</h3>
+        <label class="opt"><input type="radio" name="model" value="standard"> 標準（高精度・約258MB）
+          <small>FP32のフルモデル。いちばん高精度です。</small></label>
+        <label class="opt"><input type="radio" name="model" value="light"> 軽量（高速・約78MB）
+          <small>INT8量子化＋KVキャッシュ版。ダウンロードも生成も速く、スマホ・Chromebook向きです。</small></label>
+        <h3>読み込み方法</h3>
+        <label class="opt"><input type="radio" name="mode" value="cache" checked> ブラウザに保存して使う
+          <small>初回だけダウンロードして、この端末のブラウザに保存します。次回からはダウンロードなしで、すぐ使えます。機内モードでも開けます。</small></label>
+        <label class="opt"><input type="radio" name="mode" value="fresh"> 毎回ダウンロードする
+          <small>保存はしません。開くたびにダウンロードします。</small></label>
+        <button id="start">読み込み開始</button>
+        <button id="delcache">保存済みモデルを削除</button>
+        <div id="setupStatus"></div>
+        <div id="tips"></div>
+      </div>
+
+      <div class="empty-state hidden" id="emptyState">
+        <span class="logo-mark">茶</span>
+        <h2 id="emptyGreet">こんにちは</h2>
+        <p>おちゃこは小さな自作AIです。できることは限られますが、端末の中だけで一生懸命考えます。気軽に話しかけてみてください。</p>
+        <div class="chips" id="sampleChips">
+          <button class="chip">こんにちは</button>
+          <button class="chip">好きな食べ物は？</button>
+          <button class="chip">今日はいい天気だね</button>
+          <button class="chip">面白い話をして</button>
+        </div>
+      </div>
+
+      <div id="log"></div>
+    </div>
+
+    <div id="bar"><div class="bar-in">
+      <div id="modeBar">
+        <div class="seg" role="group" aria-label="モード切替">
+          <button id="mode-normal" class="active">通常</button>
+          <button id="mode-deep">🔍 ディープリサーチ</button>
+        </div>
+        <span id="modeNote">複数回の生成と推敲で答えを練るモードです（外部検索はしません）</span>
+      </div>
+      <div class="composer">
+        <textarea id="inp" rows="1" placeholder="メッセージを入力（Enterで送信、Shift+Enterで改行）" autocomplete="off"></textarea>
+        <button id="send" disabled>送信</button>
+      </div>
+      <div class="bar-meta"><span id="status"></span><span id="charCount"></span></div>
+    </div></div>
+  </div>
 </div>
 
-<div id="settings">
-  <h2>生成の設定</h2>
+<!-- ユーザーメニュー -->
+<div id="userMenu">
+  <button id="um-account">👤 アカウント設定</button>
+  <button id="um-settings">⚙ 生成の設定</button>
+  <button id="um-home">🏠 トップページへ</button>
+  <div class="sep"></div>
+  <button id="um-logout">🚪 ログアウト</button>
+  <button id="um-login" class="hidden">🔑 ログイン / アカウント作成</button>
+</div>
+
+<!-- 生成の設定モーダル -->
+<div class="modal-bg" id="settingsModal"><div class="modal" id="settings">
+  <h2>生成の設定 <button class="icon-btn x" data-close="settingsModal" aria-label="閉じる">✕</button></h2>
   <div>
-    <button class="preset" data-preset="steady">🎯 堅実</button>
-    <button class="preset" data-preset="balance">💬 バランス（標準）</button>
-    <button class="preset" data-preset="flash">🎨 ひらめき</button>
+    <button class="mbtn preset" data-preset="steady">🎯 堅実</button>
+    <button class="mbtn preset" data-preset="balance">💬 バランス（標準）</button>
+    <button class="mbtn preset" data-preset="flash">🎨 ひらめき</button>
   </div>
   <div class="row"><label>温度（返しのばらつき）</label><input type="range" id="set-temp" min="0.1" max="1.5" step="0.05"><span class="val" id="val-temp"></span></div>
   <div class="row"><label>top_k（候補の数）</label><input type="range" id="set-topk" min="1" max="100" step="1"><span class="val" id="val-topk"></span></div>
@@ -109,18 +477,18 @@
     <option value="wasm">CPU（WASM）</option>
   </select></div>
   <p class="note">温度・top_k・ペナルティ・最大トークンはすぐ反映されます。CPUコア数・実行方式・低メモリモードは「エンジンを再起動」で反映されます。低メモリモードは軽量モデル＋文脈256字＋スレッド1＋メモリ確保の抑制をまとめて行います。設定はこの端末に保存されます。「設定リンクをコピー」すると、今の設定をURLで共有できます。</p>
-  <button id="set-reset">標準（B1.5）に戻す</button>
-  <button id="set-restart">エンジンを再起動</button>
-  <button id="set-share">設定リンクをコピー</button>
+  <button class="mbtn" id="set-reset">標準（B1.5）に戻す</button>
+  <button class="mbtn" id="set-restart">エンジンを再起動</button>
+  <button class="mbtn" id="set-share">設定リンクをコピー</button>
   <h3>保存済みモデル</h3>
   <div id="cacheBox" class="note">確認中…</div>
-</div>
+</div></div>
 
-<div id="log"></div>
-<div id="bar"><div>
-  <input id="inp" placeholder="メッセージを入力" autocomplete="off">
-  <button id="send" disabled>送信</button>
-</div><div id="status"></div></div>
+<!-- アカウント設定モーダル -->
+<div class="modal-bg" id="accountModal"><div class="modal">
+  <h2>アカウント設定 <button class="icon-btn x" data-close="accountModal" aria-label="閉じる">✕</button></h2>
+  <div id="accountBody"></div>
+</div></div>
 
 <script>
 // ===== サービスワーカー（殻のオフライン対応＋更新は通知ボタン方式） =====
@@ -149,18 +517,400 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   document.getElementById('sw-later').onclick = () => { swBanner.style.display = 'none'; };
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (swReloading) return;
-    // 初回導入時（元々コントローラなし）だけ、crossOriginIsolated 有効化のために1回リロード
     if (!hadController && !window.crossOriginIsolated && !sessionStorage.getItem('coi-tried')) {
       sessionStorage.setItem('coi-tried', '1');
       swReloading = true; location.reload(); return;
     }
-    // ユーザーが「更新する」を押した後の切り替えでリロード
     if (swWaiting) { swReloading = true; location.reload(); }
   });
 }
 </script>
 <script>
-// ===== 基本設定 =====
+// ===== 共通ヘルパー・状態 =====
+const $ = (id) => document.getElementById(id);
+const API_BASE = "https://ochako-accounts-api.tatukoba115.workers.dev";
+let currentUser = null;           // {name, email} ログイン中のみ
+let guestMode = false;
+let conversations = [];           // [{id, title, createdAt, updatedAt, messages:[{role,text,meta,deep}]}]
+let currentConvId = null;
+let saveTimer = null;
+
+const logEl = $('log'), inp = $('inp'), sendBtn = $('send'), statusEl = $('status'),
+      setupEl = $('setup'), setupStatusEl = $('setupStatus'), startBtn = $('start'),
+      delBtn = $('delcache'), tipsEl = $('tips'), scrollArea = $('scrollArea');
+
+function scrollToBottom() { scrollArea.scrollTop = scrollArea.scrollHeight; }
+function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+// ===== テーマ =====
+function loadPrefs() { try { return { theme: 'auto', ...JSON.parse(localStorage.getItem('ochako-prefs') || '{}') }; } catch (e) { return { theme: 'auto' }; } }
+let prefs = loadPrefs();
+function applyTheme() {
+  const dark = prefs.theme === 'dark' || (prefs.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
+function savePrefs() { try { localStorage.setItem('ochako-prefs', JSON.stringify(prefs)); } catch (e) {} }
+applyTheme();
+
+// ===== 画面遷移 =====
+function showView(name) {
+  for (const v of ['landing', 'auth', 'app']) $('view-' + v).classList.toggle('hidden', v !== name);
+  window.scrollTo(0, 0);
+}
+
+// ===== アカウントAPI =====
+function getToken() { try { return localStorage.getItem('ochako-token') || ''; } catch (e) { return ''; } }
+function setToken(t) { try { t ? localStorage.setItem('ochako-token', t) : localStorage.removeItem('ochako-token'); } catch (e) {} }
+async function api(path, opts) {
+  opts = opts || {};
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  const token = getToken();
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  let res;
+  try {
+    res = await fetch(API_BASE + path, { ...opts, headers });
+  } catch (e) {
+    throw new Error('サーバーに接続できませんでした。通信環境を確認してもう一度お試しください。');
+  }
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(data.error || ('エラーが発生しました (' + res.status + ')'));
+  return data;
+}
+
+// ===== 会話データ =====
+function currentConv() { return conversations.find((c) => c.id === currentConvId) || null; }
+function newConvObject() {
+  return { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), title: '新しいチャット', createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
+}
+async function loadConversations() {
+  if (currentUser) {
+    try {
+      const data = await api('/api/conversations');
+      conversations = Array.isArray(data.conversations) ? data.conversations : [];
+    } catch (e) { conversations = []; }
+  }
+  conversations.sort((a, b) => b.updatedAt - a.updatedAt);
+  currentConvId = conversations.length ? conversations[0].id : null;
+  renderConvList(); renderMessages();
+}
+function scheduleSaveConversations() {
+  if (!currentUser) return; // ゲストは保存しない
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try { await api('/api/conversations', { method: 'PUT', body: JSON.stringify({ conversations }) }); }
+    catch (e) { /* 保存失敗は次回保存で再試行される */ }
+  }, 700);
+}
+function fmtDate(ts) {
+  const d = new Date(ts), now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  return (d.getMonth() + 1) + '/' + d.getDate();
+}
+function renderConvList() {
+  const box = $('convList'); box.innerHTML = '';
+  if (!conversations.length) {
+    const d = document.createElement('div'); d.className = 'empty';
+    d.textContent = currentUser ? 'まだ会話がありません。「新しいチャット」から始めましょう。' : 'ゲスト利用中です。会話は保存されません。';
+    box.appendChild(d); return;
+  }
+  for (const c of conversations) {
+    const item = document.createElement('div');
+    item.className = 'conv-item' + (c.id === currentConvId ? ' active' : '');
+    const ttl = document.createElement('span'); ttl.className = 'ttl'; ttl.textContent = c.title || '新しいチャット';
+    const date = document.createElement('span'); date.className = 'date'; date.textContent = fmtDate(c.updatedAt);
+    const acts = document.createElement('span'); acts.className = 'acts';
+    const ren = document.createElement('button'); ren.className = 'icon-btn'; ren.textContent = '✏️'; ren.title = '名前を変更';
+    ren.onclick = (ev) => { ev.stopPropagation(); renameConversation(c.id); };
+    const del = document.createElement('button'); del.className = 'icon-btn'; del.textContent = '🗑'; del.title = '削除';
+    del.onclick = (ev) => { ev.stopPropagation(); deleteConversation(c.id); };
+    acts.appendChild(ren); acts.appendChild(del);
+    item.appendChild(ttl); item.appendChild(date); item.appendChild(acts);
+    item.onclick = () => openConversation(c.id);
+    box.appendChild(item);
+  }
+}
+function renameConversation(id) {
+  if (generating) return;
+  const c = conversations.find((x) => x.id === id); if (!c) return;
+  const name = prompt('会話の名前を変更', c.title);
+  if (name === null) return;
+  const t = name.trim(); if (!t) return;
+  c.title = t.slice(0, 60); c.updatedAt = Date.now();
+  renderConvList(); syncChatHeader(); scheduleSaveConversations();
+}
+function deleteConversation(id) {
+  if (generating) return;
+  const c = conversations.find((x) => x.id === id); if (!c) return;
+  if (!confirm('「' + (c.title || '新しいチャット') + '」を削除しますか？')) return;
+  conversations = conversations.filter((x) => x.id !== id);
+  if (currentConvId === id) {
+    currentConvId = conversations.length ? conversations[0].id : null;
+    if (worker) worker.postMessage({ type: 'reset' });
+  }
+  renderConvList(); renderMessages(); scheduleSaveConversations();
+}
+function openConversation(id) {
+  if (generating || id === currentConvId) { closeSidebarMobile(); return; }
+  currentConvId = id;
+  if (worker) worker.postMessage({ type: 'reset' }); // 文脈キャッシュを切り替える
+  renderConvList(); renderMessages(); closeSidebarMobile();
+}
+function startNewConversation() {
+  if (generating) return;
+  const c = newConvObject();
+  conversations.unshift(c);
+  currentConvId = c.id;
+  if (worker) worker.postMessage({ type: 'reset' });
+  renderConvList(); renderMessages(); scheduleSaveConversations();
+  inp.focus();
+}
+function ensureConversation() {
+  let c = currentConv();
+  if (!c) { c = newConvObject(); conversations.unshift(c); currentConvId = c.id; }
+  return c;
+}
+function syncChatHeader() {
+  const c = currentConv();
+  $('chatTitle').textContent = c ? (c.title || '新しいチャット') : '新しいチャット';
+}
+function syncReadySub(text) { $('chatSub').textContent = text; }
+
+// ===== メッセージ描画 =====
+function makeMsgWrap(msg) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap ' + (msg.role === 'user' ? 'user' : 'bot');
+  if (msg.role === 'assistant' && Array.isArray(msg.deep) && msg.deep.length) {
+    const card = document.createElement('div'); card.className = 'deep-card';
+    const head = document.createElement('div'); head.className = 'dc-head';
+    head.textContent = '🔍 ディープリサーチの過程';
+    card.appendChild(head);
+    for (const step of msg.deep) {
+      const sd = document.createElement('div'); sd.className = 'deep-step';
+      const t = document.createElement('div'); t.className = 'ds-title';
+      t.innerHTML = '<span>✓</span><span>' + esc(step.title) + '</span>';
+      const det = document.createElement('details');
+      const sum = document.createElement('summary'); sum.textContent = '内容を見る';
+      const body = document.createElement('div'); body.className = 'ds-body'; body.textContent = step.body || '';
+      det.appendChild(sum); det.appendChild(body);
+      sd.appendChild(t); sd.appendChild(det); card.appendChild(sd);
+    }
+    wrap.appendChild(card);
+  }
+  const bubble = document.createElement('div');
+  bubble.className = 'msg ' + (msg.role === 'user' ? 'user' : 'bot');
+  bubble.textContent = msg.text;
+  wrap.appendChild(bubble);
+  if (msg.role === 'assistant') {
+    const tools = document.createElement('div'); tools.className = 'msg-tools';
+    const cp = document.createElement('button'); cp.textContent = '📋 コピー';
+    cp.onclick = async () => {
+      try { await navigator.clipboard.writeText(msg.text); cp.textContent = '✓ コピーしました'; }
+      catch (e) { prompt('このテキストをコピーしてください', msg.text); }
+      setTimeout(() => { cp.textContent = '📋 コピー'; }, 1600);
+    };
+    tools.appendChild(cp); wrap.appendChild(tools);
+    if (msg.meta) { const m = document.createElement('div'); m.className = 'meta'; m.textContent = msg.meta; wrap.appendChild(m); }
+  }
+  return wrap;
+}
+function renderMessages() {
+  logEl.innerHTML = '';
+  const c = currentConv();
+  const msgs = c ? c.messages : [];
+  for (const m of msgs) logEl.appendChild(makeMsgWrap(m));
+  const empty = msgs.length === 0;
+  $('emptyState').classList.toggle('hidden', !empty);
+  if (empty) $('emptyGreet').textContent = currentUser ? ('こんにちは、' + currentUser.name + 'さん') : 'こんにちは';
+  syncChatHeader();
+  scrollToBottom();
+}
+
+// ===== ユーザー表示・アカウントUI =====
+function syncUserUI() {
+  if (currentUser) {
+    $('userName').textContent = currentUser.name;
+    $('userEmail').textContent = currentUser.email;
+    $('userAvatar').textContent = (currentUser.name || '？').slice(0, 1);
+    $('um-logout').classList.remove('hidden');
+    $('um-login').classList.add('hidden');
+    $('lp-login').textContent = 'ログアウト';
+    $('lp-signup').textContent = 'チャットを開く';
+    $('lp-cta-signup').textContent = 'チャットを開く';
+    $('lp-cta-open').textContent = 'チャットを開く';
+  } else {
+    $('userName').textContent = 'ゲスト';
+    $('userEmail').textContent = 'ログインしていません';
+    $('userAvatar').textContent = '？';
+    $('um-logout').classList.add('hidden');
+    $('um-login').classList.remove('hidden');
+    $('lp-login').textContent = 'ログイン';
+    $('lp-signup').textContent = 'アカウント作成';
+    $('lp-cta-signup').textContent = '無料でアカウント作成';
+    $('lp-cta-open').textContent = 'ログインして使う';
+  }
+}
+async function enterApp() {
+  showView('app');
+  syncUserUI();
+  await loadConversations();
+  if (started) { setupEl.style.display = 'none'; }
+  renderMessages();
+}
+async function doLogout() {
+  try { await api('/api/logout', { method: 'POST' }); } catch (e) {}
+  setToken('');
+  currentUser = null; guestMode = false;
+  conversations = []; currentConvId = null;
+  syncUserUI(); showView('landing');
+}
+
+// ===== 認証画面 =====
+let authMode = 'login';
+function setAuthMode(mode) {
+  authMode = mode;
+  $('tab-login').classList.toggle('active', mode === 'login');
+  $('tab-signup').classList.toggle('active', mode === 'signup');
+  $('field-name').classList.toggle('hidden', mode === 'login');
+  $('pass-hint').classList.toggle('hidden', mode === 'login');
+  $('auth-title').textContent = mode === 'login' ? 'おかえりなさい' : 'アカウント作成';
+  $('auth-sub').textContent = mode === 'login' ? 'ログインすると、保存した会話の続きから話せます。' : '登録すると、会話履歴がアカウントに保存され、別の端末からも続きを話せます。';
+  $('auth-submit').textContent = mode === 'login' ? 'ログイン' : 'アカウントを作成';
+  $('auth-pass').setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
+  $('auth-alt').innerHTML = mode === 'login'
+    ? 'アカウントがまだの方は <button type="button" class="text-btn" id="auth-alt-btn">アカウント作成</button>'
+    : 'すでにアカウントがある方は <button type="button" class="text-btn" id="auth-alt-btn">ログイン</button>';
+  $('auth-alt-btn').onclick = () => setAuthMode(mode === 'login' ? 'signup' : 'login');
+  authError('');
+}
+function authError(msg) {
+  const el = $('auth-error');
+  el.textContent = msg || '';
+  el.classList.toggle('show', !!msg);
+}
+$('tab-login').onclick = () => setAuthMode('login');
+$('tab-signup').onclick = () => setAuthMode('signup');
+$('auth-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const email = $('auth-email').value.trim(), pass = $('auth-pass').value;
+  const name = $('auth-name').value.trim();
+  if (!email) return authError('メールアドレスを入力してください。');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return authError('メールアドレスの形式が正しくありません。');
+  if (!pass) return authError('パスワードを入力してください。');
+  if (authMode === 'signup') {
+    if (!name) return authError('名前を入力してください。');
+    if (pass.length < 6) return authError('パスワードは6文字以上で入力してください。');
+  }
+  const btn = $('auth-submit'); btn.disabled = true; authError('');
+  try {
+    const data = authMode === 'login'
+      ? await api('/api/login', { method: 'POST', body: JSON.stringify({ email, password: pass }) })
+      : await api('/api/register', { method: 'POST', body: JSON.stringify({ name, email, password: pass }) });
+    setToken(data.token);
+    currentUser = data.user; guestMode = false;
+    $('auth-pass').value = '';
+    syncUserUI();
+    await enterApp();
+  } catch (e) {
+    authError(e.message);
+  }
+  btn.disabled = false;
+});
+function goAuth(mode) { setAuthMode(mode); showView('auth'); }
+$('auth-back').onclick = (ev) => { ev.preventDefault(); showView('landing'); };
+$('auth-guest').onclick = async () => { guestMode = true; currentUser = null; syncUserUI(); await enterApp(); };
+
+// ===== ランディングのボタン =====
+$('lp-login').onclick = () => { if (currentUser) { doLogout(); } else goAuth('login'); };
+$('lp-signup').onclick = () => { if (currentUser) { enterApp(); } else goAuth('signup'); };
+$('lp-cta-signup').onclick = () => { if (currentUser) { enterApp(); } else goAuth('signup'); };
+$('lp-cta-open').onclick = () => { if (currentUser) { enterApp(); } else goAuth('login'); };
+$('lp-cta-guest').onclick = async () => { guestMode = true; currentUser = null; syncUserUI(); await enterApp(); };
+
+// ===== サイドバー・ユーザーメニュー =====
+function closeSidebarMobile() { $('sidebar').classList.remove('open'); $('scrim').classList.remove('open'); }
+$('menuBtn').onclick = () => { $('sidebar').classList.add('open'); $('scrim').classList.add('open'); };
+$('scrim').onclick = closeSidebarMobile;
+$('sb-newchat').onclick = () => { startNewConversation(); closeSidebarMobile(); };
+$('sb-home').onclick = (ev) => { ev.preventDefault(); closeSidebarMobile(); showView('landing'); };
+const userMenu = $('userMenu');
+$('userChip').onclick = (ev) => {
+  ev.stopPropagation();
+  const r = $('userChip').getBoundingClientRect();
+  userMenu.style.left = Math.max(8, r.left) + 'px';
+  userMenu.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+  userMenu.style.top = 'auto';
+  userMenu.classList.toggle('open');
+};
+document.addEventListener('click', (ev) => { if (!userMenu.contains(ev.target)) userMenu.classList.remove('open'); });
+$('um-home').onclick = () => { userMenu.classList.remove('open'); showView('landing'); };
+$('um-logout').onclick = () => { userMenu.classList.remove('open'); doLogout(); };
+$('um-login').onclick = () => { userMenu.classList.remove('open'); goAuth('login'); };
+$('um-settings').onclick = () => { userMenu.classList.remove('open'); openSettings(); };
+$('um-account').onclick = () => { userMenu.classList.remove('open'); renderAccountModal(); $('accountModal').classList.add('open'); };
+document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => $(b.dataset.close).classList.remove('open'); });
+document.querySelectorAll('.modal-bg').forEach((bg) => { bg.addEventListener('click', (ev) => { if (ev.target === bg) bg.classList.remove('open'); }); });
+
+// ===== アカウント設定モーダル =====
+function renderAccountModal() {
+  const box = $('accountBody');
+  let html = '';
+  if (currentUser) {
+    html += '<div class="row"><label>名前（表示名）</label><input type="text" id="acc-name" maxlength="30" value="' + esc(currentUser.name) + '"></div>'
+      + '<div class="row"><label>メールアドレス</label><span>' + esc(currentUser.email) + '</span></div>'
+      + '<button class="mbtn" id="acc-save-name">名前を保存</button>'
+      + '<h3>テーマ</h3>'
+      + '<div class="row"><label>表示テーマ</label><select id="acc-theme"><option value="auto">端末に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></div>'
+      + '<h3>パスワード変更</h3>'
+      + '<div class="row"><label>現在のパスワード</label><input type="text" id="acc-cur-pass" style="-webkit-text-security:disc" autocomplete="current-password"></div>'
+      + '<div class="row"><label>新しいパスワード</label><input type="text" id="acc-new-pass" style="-webkit-text-security:disc" autocomplete="new-password"></div>'
+      + '<button class="mbtn" id="acc-save-pass">パスワードを変更</button>'
+      + '<p class="note" id="acc-msg"></p>'
+      + '<h3>アカウント</h3>'
+      + '<p class="note">アカウントは Cloudflare 上に保存されています。推論（会話の生成）自体はあなたの端末の中で行われ、履歴保存のために会話内容がアカウントへ保存されます。</p>'
+      + '<button class="mbtn" id="acc-logout">ログアウト</button>'
+      + '<button class="mbtn danger" id="acc-delete">アカウントを削除</button>';
+  } else {
+    html += '<p class="note">ゲスト利用中です。ログインすると、会話履歴がアカウントに保存され、別の端末からも続きを話せます。</p>'
+      + '<div class="row"><label>表示テーマ</label><select id="acc-theme"><option value="auto">端末に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></div>'
+      + '<button class="mbtn" id="acc-goto-login">ログイン / アカウント作成</button>';
+  }
+  box.innerHTML = html;
+  const themeSel = $('acc-theme');
+  themeSel.value = prefs.theme;
+  themeSel.onchange = () => { prefs.theme = themeSel.value; savePrefs(); applyTheme(); };
+  if (currentUser) {
+    $('acc-save-name').onclick = async () => {
+      const name = $('acc-name').value.trim();
+      if (!name) { $('acc-msg').textContent = '名前を入力してください。'; return; }
+      try {
+        const data = await api('/api/profile', { method: 'PUT', body: JSON.stringify({ name }) });
+        currentUser = data.user; syncUserUI(); renderMessages();
+        $('acc-msg').textContent = '名前を保存しました。';
+      } catch (e) { $('acc-msg').textContent = e.message; }
+    };
+    $('acc-save-pass').onclick = async () => {
+      try {
+        await api('/api/password', { method: 'PUT', body: JSON.stringify({ currentPassword: $('acc-cur-pass').value, newPassword: $('acc-new-pass').value }) });
+        $('acc-cur-pass').value = ''; $('acc-new-pass').value = '';
+        $('acc-msg').textContent = 'パスワードを変更しました。';
+      } catch (e) { $('acc-msg').textContent = e.message; }
+    };
+    $('acc-logout').onclick = () => { $('accountModal').classList.remove('open'); doLogout(); };
+    $('acc-delete').onclick = async () => {
+      if (!confirm('アカウントと、保存されている会話履歴をすべて削除します。元に戻せません。よろしいですか？')) return;
+      try { await api('/api/account', { method: 'DELETE' }); } catch (e) {}
+      $('accountModal').classList.remove('open');
+      doLogout();
+    };
+  } else {
+    $('acc-goto-login').onclick = () => { $('accountModal').classList.remove('open'); goAuth('login'); };
+  }
+}
+</script>
+
+<script>
+// ===== モデル読み込み・推論（worker.js との配線は従来どおり） =====
 const HF_BASE = "https://huggingface.co/tamasann/ochako-v3/resolve/main/";
 const MODEL_VARIANTS = {
   standard: { url: HF_BASE + "model.onnx",    size: 270405256, label: "標準（高精度）" },
@@ -171,35 +921,22 @@ const CACHE_NAME = "ochako-model-v1";
 const VOCAB_URL = "vocab.json";
 
 let itos = [], worker = null, workerReady = false, loadMode = "cache";
-let history = [];
-let generating = false, currentResolve = null, currentBubble = null, genTimer = null, readyInfo = null;
-const logEl = document.getElementById('log'), inp = document.getElementById('inp'),
-      sendBtn = document.getElementById('send'), statusEl = document.getElementById('status'),
-      setupEl = document.getElementById('setup'), setupStatusEl = document.getElementById('setupStatus'),
-      startBtn = document.getElementById('start'), delBtn = document.getElementById('delcache'),
-      tipsEl = document.getElementById('tips');
+let generating = false, currentResolve = null, currentPartialEl = null, genTimer = null, readyInfo = null;
+let started = false, deepAbort = false;
 
 const modelUrl = () => MODEL_VARIANTS[settings.model].url;
 const versionKey = () => "ochako-model-version-" + settings.model;
-
-function addMsg(text, cls) {
-  const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text;
-  logEl.appendChild(d); window.scrollTo(0, document.body.scrollHeight); return d;
-}
-function addMeta(text) {
-  const d = document.createElement('div'); d.className = 'meta'; d.textContent = text;
-  logEl.appendChild(d); window.scrollTo(0, document.body.scrollHeight); return d;
-}
 
 // ===== 待ち時間の読み物 =====
 const TIPS = [
   "💡 おちゃこは約6,360万パラメータの自作Transformer。大きなAIの「蒸留」ではなく、ゼロから学習しています。",
   "💡 文字単位トークナイザ採用。1文字ずつ読んで、1文字ずつ考えて返事を作ります。",
   "💡 会話は「ユーザー：… AI：…」という型で学習しました。この型でプロンプトを組むと一番よく喋ります。",
-  "💡 推論はすべてこの端末の中で完結します。入力した文章がサーバーに送られることはありません。",
+  "💡 推論はすべてこの端末の中で完結します。生成のために文章がサーバーへ送られることはありません。",
   "💡 軽量モデルはINT8量子化で約78MB。精度を保ったまま約1/3に圧縮されています。",
   "💡 2回目以降の会話は、前回の計算結果（KVキャッシュ）を再利用して初動を速くしています。",
   "💡 設定（⚙）から温度やtop_kを変えると、返事の性格が変わります。「ひらめき」は温度0.95です。",
+  "💡 ディープリサーチモードでは、分解→下書き→統合と複数回の生成で答えを練ります。",
 ];
 let tipsTimer = null, tipsIdx = 0;
 function startTips() {
@@ -213,14 +950,14 @@ async function downloadWithProgress(url, sizeHint) {
   if (!r.ok) throw new Error("モデルの取得に失敗しました (" + r.status + ")");
   const total = Number(r.headers.get("Content-Length")) || sizeHint;
   const reader = r.body.getReader();
-  const merged = new Uint8Array(total); // 単一バッファに直接書き込む（ピークメモリ削減）
+  const merged = new Uint8Array(total);
   let got = 0; const t0 = Date.now();
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     merged.set(value, got); got += value.length;
     const pct = Math.floor(got / total * 100);
-    const rate = got / Math.max(1, (Date.now() - t0) / 1000); // B/s
+    const rate = got / Math.max(1, (Date.now() - t0) / 1000);
     const eta = rate > 0 ? Math.ceil((total - got) / rate) : 0;
     const etaTxt = eta >= 60 ? `約${Math.ceil(eta / 60)}分` : `約${eta}秒`;
     setupStatusEl.textContent = `ダウンロード中… ${pct}%（${(got / 1048576).toFixed(0)}MB / ${(total / 1048576).toFixed(0)}MB・残り${etaTxt}）`;
@@ -239,7 +976,6 @@ async function loadModelBytes() {
         setupStatusEl.textContent = "保存済みモデルを使います（ダウンロードなし）";
         return cached;
       }
-      // サイズが合わない保存データは壊れている（途中までしか保存されていない等）ので捨てて取り直す
       await cache.delete(url);
       localStorage.removeItem(versionKey());
       setupStatusEl.textContent = "保存済みモデルが壊れていたため、ダウンロードし直します…";
@@ -272,8 +1008,6 @@ async function startWorker() {
   try {
     await startWorkerOnce(bytes, settings);
   } catch (e) {
-    // v5.11: 設定によらず、固まったワーカーは必ず終了させてから安全設定で1回だけ再試行する
-    // （スレッド1・CPUのときも、ワーカー再作成で ORT の状態ごとリセットされる）
     if (worker) { try { worker.terminate(); } catch (_) {} worker = null; }
     setupStatusEl.textContent = "準備が止まったため、ワーカーを終了して安全設定（スレッド1・CPU）で再試行しています…";
     await startWorkerOnce(bytes, { ...settings, threads: 1, ep: 'wasm' });
@@ -291,9 +1025,6 @@ async function startWorkerOnce(bytes, cfg) {
   workerReady = false;
   const bufCopy = bytes.buffer.slice(0);
   const w = worker;
-  // v5.14: 初期化ウォッチドッグは初期化が完了したら必ず解除する。解除し忘れると、正常に起動した
-  // ワーカーが75秒後に無条件で終了させられ、worker が null のまま workerReady だけが true に残り、
-  // 送信・停止の postMessage が "Cannot read properties of null (reading 'postMessage')" で落ちて使えなくなった。
   let initTimer = null;
   try {
     await Promise.race([
@@ -307,7 +1038,6 @@ async function startWorkerOnce(bytes, cfg) {
         w.postMessage({ type: 'init', ortBase: ORT_BASE, itos, cfg: effCfg(cfg || settings), modelBytes: bufCopy }, [bufCopy]);
       }),
       new Promise((_, rej) => { initTimer = setTimeout(() => {
-        // タイムアウト時はワーカーを必ず終了させる（固まったまま裏で残さない）
         try { w.terminate(); } catch (_) {}
         if (worker === w) worker = null;
         rej(new Error('エンジン準備タイムアウト'));
@@ -321,15 +1051,15 @@ async function startWorkerOnce(bytes, cfg) {
 
 function onWorkerMessage(e) {
   const m = e.data;
-  if (m.type === 'partial' && currentBubble) {
-    currentBubble.textContent = m.text;
-    window.scrollTo(0, document.body.scrollHeight);
+  if (m.type === 'partial' && currentPartialEl) {
+    currentPartialEl.textContent = m.text;
+    scrollToBottom();
   } else if (m.type === 'done' && currentResolve) {
     const r = currentResolve; currentResolve = null;
-    r(m.text, null, m.stats);
+    r({ text: m.text, stats: m.stats, error: null });
   } else if (m.type === 'error' && currentResolve) {
     const r = currentResolve; currentResolve = null;
-    r(null, new Error(m.message), null);
+    r({ text: null, stats: null, error: new Error(m.message) });
   }
 }
 
@@ -343,10 +1073,10 @@ async function cacheState() {
 async function refreshCacheUI() {
   const st = await cacheState();
   delBtn.style.display = st[settings.model] ? "inline-block" : "none";
-  if (st[settings.model]) {
+  if (st[settings.model] && !started) {
     setupStatusEl.textContent = "この端末に保存済みのモデルがあります。「ブラウザに保存して使う」のままで開始すると、ダウンロードなしで使えます。";
   }
-  const box = document.getElementById('cacheBox');
+  const box = $('cacheBox');
   if (box) {
     box.innerHTML = "";
     for (const [key, v] of Object.entries(MODEL_VARIANTS)) {
@@ -375,7 +1105,6 @@ delBtn.onclick = async () => {
   refreshCacheUI();
 };
 
-let started = false;
 startBtn.onclick = async () => {
   if (started) return; started = true; startBtn.disabled = true;
   loadMode = document.querySelector('input[name="mode"]:checked').value;
@@ -390,8 +1119,10 @@ startBtn.onclick = async () => {
     setupEl.style.display = "none";
     const epTxt = readyInfo && readyInfo.ep === 'webgpu' ? 'WebGPU' : 'CPU';
     const kvTxt = readyInfo && readyInfo.kv ? '高速モード' : '通常モード';
-    statusEl.textContent = `準備できました（${epTxt}・${kvTxt}${settings.lowmem ? '・低メモリモード' : ''}）。話しかけてみてください。`;
+    syncReadySub(`準備できました（${epTxt}・${kvTxt}${settings.lowmem ? '・低メモリモード' : ''}）`);
+    statusEl.textContent = '準備できました。話しかけてみてください。';
     sendBtn.disabled = false; inp.focus();
+    renderMessages();
   } catch (e) {
     stopTips();
     setupStatusEl.textContent = '読み込みに失敗しました: ' + e.message + (settings.model === 'light' ? '（軽量モデルがまだ公開されていない場合は、標準モデルを選んでください）' : '');
@@ -399,12 +1130,12 @@ startBtn.onclick = async () => {
   }
 };
 
-// ===== モデル更新の検知（モデルは確認制：勝手に再ダウンロードしない） =====
+// ===== モデル更新の検知 =====
 let remoteModel = null;
 function remoteVariant() {
   if (!remoteModel) return null;
   if (remoteModel.variants) return remoteModel.variants[settings.model] || null;
-  return settings.model === 'standard' ? remoteModel : null; // 旧形式は標準のみ
+  return settings.model === 'standard' ? remoteModel : null;
 }
 async function checkModelUpdate() {
   if (!("caches" in window)) return;
@@ -425,37 +1156,32 @@ async function checkModelUpdate() {
     if (stored === rv.version) return;
     if (sessionStorage.getItem("ochako-model-dismissed") === rv.version) return;
     const mb = Math.round((rv.size || MODEL_VARIANTS[settings.model].size) / 1048576);
-    document.getElementById("mu-text").textContent =
+    $('mu-text').textContent =
       `モデルのアップデートがあります（${rv.label || rv.version}）。更新すると約${mb}MBをダウンロードして、保存済みのモデルと入れ替えます。`;
-    document.getElementById("modelUpdate").style.display = "block";
+    $('modelUpdate').style.display = "block";
   } catch (e) {}
 }
-document.getElementById("mu-later").onclick = () => {
+$('mu-later').onclick = () => {
   const rv = remoteVariant();
   if (rv) sessionStorage.setItem("ochako-model-dismissed", rv.version);
-  document.getElementById("modelUpdate").style.display = "none";
+  $('modelUpdate').style.display = "none";
 };
-document.getElementById("mu-now").onclick = async () => {
+$('mu-now').onclick = async () => {
   try {
     const cache = await caches.open(CACHE_NAME);
     await cache.delete(modelUrl());
   } catch (e) {}
   localStorage.removeItem(versionKey());
-  document.getElementById("modelUpdate").style.display = "none";
-  if (!started) { startBtn.click(); }
+  $('modelUpdate').style.display = "none";
+  if (!started) { showView('app'); startBtn.click(); }
   else { sessionStorage.setItem("ochako-auto-start", "1"); location.reload(); }
 };
-if (sessionStorage.getItem("ochako-auto-start")) {
-  sessionStorage.removeItem("ochako-auto-start");
-  setTimeout(() => { if (!started) startBtn.click(); }, 300);
-}
 
-// ===== 生成の設定（端末に保存＋URL共有） =====
+// ===== 生成の設定 =====
 const autoLowMem = !!((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2));
 const autoModel = autoLowMem ? 'light' : ((navigator.deviceMemory && navigator.deviceMemory <= 4) ? 'light' : 'standard');
-const autoThreads = 1; // 実測で1が最速。CDN配置のORTではスレッド用ワーカーが生成できず固まる環境があるため既定は1
-const SETTING_DEFAULTS = { temperature: 0.65, topK: 40, repPenalty: 1.15, maxNew: autoLowMem ? 100 : 150, threads: autoThreads, ep: 'auto', model: autoModel, lowmem: autoLowMem };
-// ワーカーへ渡す実効設定（低メモリ時はスレッド1・文脈256に抑制）
+const autoThreads = 1;
+const SETTING_DEFAULTS = { temperature: 0.65, topK: 40, repPenalty: 1.15, maxNew: autoLowMem ? 100 : 150, threads: autoThreads, ep: 'auto', model: autoModel, lowmem: autoLowMem, deep: false };
 function effCfg(c) {
   return { ...c, threads: c.lowmem ? 1 : c.threads, maxSeq: c.lowmem ? 256 : 512, lowMem: !!c.lowmem };
 }
@@ -465,7 +1191,6 @@ function loadSettings() {
   catch (e) { return { ...SETTING_DEFAULTS }; }
 }
 let settings = loadSettings();
-// URLパラメータでの設定共有（?temp=0.8&topk=50 など）
 (function applyUrlParams() {
   const q = new URLSearchParams(location.search);
   const num = (key, field) => { const v = q.get(key); if (v !== null && !Number.isNaN(Number(v))) settings[field] = Number(v); };
@@ -479,7 +1204,7 @@ function pushConfig() { if (worker) worker.postMessage({ type: 'config', cfg: cf
 function syncSettingUI() {
   const map = { temp: 'temperature', topk: 'topK', rep: 'repPenalty', maxnew: 'maxNew', threads: 'threads' };
   for (const [id, key] of Object.entries(map)) {
-    const el = document.getElementById('set-' + id), val = document.getElementById('val-' + id);
+    const el = $('set-' + id), val = $('val-' + id);
     if (!el) continue;
     el.value = settings[key]; val.textContent = settings[key];
     el.oninput = () => {
@@ -487,22 +1212,23 @@ function syncSettingUI() {
       saveSettings(); pushConfig();
     };
   }
-  document.getElementById('set-ep').value = settings.ep;
-  document.getElementById('set-lowmem').checked = !!settings.lowmem;
-  document.getElementById('lowmem-state').textContent = settings.lowmem ? 'ON（軽量モデル・文脈256・スレッド1）' : 'OFF';
+  $('set-ep').value = settings.ep;
+  $('set-lowmem').checked = !!settings.lowmem;
+  $('lowmem-state').textContent = settings.lowmem ? 'ON（軽量モデル・文脈256・スレッド1）' : 'OFF';
   const radio = document.querySelector(`input[name="model"][value="${settings.model}"]`);
   if (radio) radio.checked = true;
+  syncModeUI();
 }
-document.getElementById('set-lowmem').onchange = (e) => {
+$('set-lowmem').onchange = (e) => {
   settings.lowmem = e.target.checked;
   if (settings.lowmem) settings.model = 'light';
   saveSettings(); syncSettingUI(); pushConfig();
 };
-document.getElementById('set-ep').onchange = (e) => { settings.ep = e.target.value; saveSettings(); pushConfig(); };
+$('set-ep').onchange = (e) => { settings.ep = e.target.value; saveSettings(); pushConfig(); };
 document.querySelectorAll('input[name="model"]').forEach(r => {
   r.addEventListener('change', () => {
     settings.model = r.value; saveSettings();
-    document.getElementById('modelUpdate').style.display = 'none';
+    $('modelUpdate').style.display = 'none';
     refreshCacheUI(); checkModelUpdate();
     if (started) { sessionStorage.setItem('ochako-auto-start', '1'); location.reload(); }
   });
@@ -518,86 +1244,262 @@ document.querySelectorAll('.preset').forEach(b => {
     saveSettings(); syncSettingUI(); pushConfig();
   };
 });
-document.getElementById('gear').onclick = () => {
-  document.getElementById('settings').classList.toggle('open');
-  refreshCacheUI();
-};
-document.getElementById('set-reset').onclick = () => {
+function openSettings() { $('settingsModal').classList.add('open'); refreshCacheUI(); }
+$('gear').onclick = openSettings;
+$('set-reset').onclick = () => {
   settings = { ...settings, temperature: 0.65, topK: 40, repPenalty: 1.15, maxNew: 150 };
   saveSettings(); syncSettingUI(); pushConfig();
 };
-document.getElementById('set-share').onclick = async () => {
+$('set-share').onclick = async () => {
   const q = new URLSearchParams({ temp: settings.temperature, topk: settings.topK, rep: settings.repPenalty, maxnew: settings.maxNew, threads: settings.threads, model: settings.model, ep: settings.ep, ...(settings.lowmem ? { lowmem: '1' } : {}) });
   const url = location.origin + location.pathname + '?' + q.toString();
   try { await navigator.clipboard.writeText(url); alert('設定リンクをコピーしました'); }
   catch (e) { prompt('このURLをコピーしてください', url); }
 };
-syncSettingUI();
-refreshCacheUI();
-checkModelUpdate();
-
-document.getElementById('set-restart').onclick = async () => {
+$('set-restart').onclick = async () => {
   if (generating || !started) return;
+  $('settingsModal').classList.remove('open');
   sendBtn.disabled = true; statusEl.textContent = 'エンジンを再起動しています…';
-  try { await startWorker(); statusEl.textContent = '準備できました。話しかけてみてください。'; }
+  try { await startWorker(); statusEl.textContent = '準備できました。話しかけてみてください。'; syncReadySub('準備できました'); }
   catch (e) { statusEl.textContent = '再起動に失敗しました: ' + e.message; }
   sendBtn.disabled = false;
 };
 
-function setGenerating(on, bubble) {
-  generating = on; currentBubble = bubble || null;
+// ===== モード切替（通常／ディープリサーチ） =====
+function syncModeUI() {
+  $('mode-normal').classList.toggle('active', !settings.deep);
+  $('mode-deep').classList.toggle('active', !!settings.deep);
+  $('modeBar').classList.toggle('deep', !!settings.deep);
+  inp.placeholder = settings.deep ? 'ディープリサーチで聞いてみる（Enterで送信）' : 'メッセージを入力（Enterで送信、Shift+Enterで改行）';
+}
+$('mode-normal').onclick = () => { settings.deep = false; saveSettings(); syncModeUI(); };
+$('mode-deep').onclick = () => { settings.deep = true; saveSettings(); syncModeUI(); };
+
+// ===== 生成まわり =====
+function setGenerating(on) {
+  generating = on;
   if (on) {
     sendBtn.disabled = false; sendBtn.textContent = '停止'; sendBtn.classList.add('stop');
     const t0 = Date.now();
     statusEl.textContent = '考え中… 0秒';
-    genTimer = setInterval(() => { statusEl.textContent = `考え中… ${Math.floor((Date.now() - t0) / 1000)}秒`; }, 500);
+    genTimer = setInterval(() => {
+      if (!statusEl.dataset.hold) statusEl.textContent = `考え中… ${Math.floor((Date.now() - t0) / 1000)}秒`;
+    }, 500);
   } else {
     sendBtn.textContent = '送信'; sendBtn.classList.remove('stop');
-    statusEl.textContent = '';
+    statusEl.textContent = ''; delete statusEl.dataset.hold;
     clearInterval(genTimer);
   }
 }
+function setStatusHold(text) { statusEl.dataset.hold = '1'; statusEl.textContent = text; }
+
+function generateOnce(hist, partialEl) {
+  return new Promise((resolve) => {
+    currentResolve = resolve;
+    currentPartialEl = partialEl || null;
+    worker.postMessage({ type: 'generate', history: hist });
+  });
+}
+function statsText(stats) {
+  return stats ? `${stats.tps} tok/s ・ 文脈 ${stats.ctx}/${stats.ctxMax} 字${stats.reused > 0 ? ` ・ 前回の計算を ${stats.reused} 字ぶん再利用` : ''}` : '';
+}
+function tempWrap(msg) {
+  const wrap = makeMsgWrap(msg);
+  logEl.appendChild(wrap);
+  scrollToBottom();
+  return wrap;
+}
+function bubbleOf(wrap) { return wrap.querySelector('.msg'); }
 
 async function doSend() {
   const text = inp.value.trim(); if (!text || !worker || !workerReady || generating) return;
-  inp.value = ''; addMsg(text, 'user');
-  history.push({ role: 'user', text });
-  const bubble = addMsg('考え中…', 'bot');
-  setGenerating(true, bubble);
-  try {
-    const { out, stats } = await new Promise((resolve, reject) => {
-      currentResolve = (t, err, st) => err ? reject(err) : resolve({ out: t, stats: st });
-      worker.postMessage({ type: 'generate', history });
-    });
-    bubble.textContent = out || '（応答が生成できませんでした）';
-    if (out) {
-      history.push({ role: 'assistant', text: out });
-      if (stats) addMeta(`${stats.tps} tok/s ・ 文脈 ${stats.ctx}/${stats.ctxMax} 字${stats.reused > 0 ? ` ・ 前回の計算を ${stats.reused} 字ぶん再利用` : ''}`);
-    }
-  } catch (e) { bubble.textContent = 'エラー: ' + e.message; history.pop(); }
+  inp.value = ''; autoResize(); updateCharCount();
+  const conv = ensureConversation();
+  const userMsg = { role: 'user', text };
+  conv.messages.push(userMsg);
+  if (conv.messages.filter((m) => m.role === 'user').length === 1) {
+    conv.title = text.slice(0, 24) + (text.length > 24 ? '…' : '');
+  }
+  conv.updatedAt = Date.now();
+  renderConvList(); renderMessages(); scheduleSaveConversations();
+  if (settings.deep) { await doDeepSend(conv, text); return; }
+  const wrap = tempWrap({ role: 'assistant', text: '考え中…' });
+  const bubble = bubbleOf(wrap);
+  setGenerating(true);
+  const hist = conv.messages.map((m) => ({ role: m.role, text: m.text }));
+  const { text: out, stats, error } = await generateOnce(hist, bubble);
   setGenerating(false);
+  currentPartialEl = null;
+  if (error) {
+    bubble.textContent = 'エラー: ' + error.message;
+    conv.messages.pop(); // 失敗したユーザー発話は履歴に残さない（従来仕様）
+  } else {
+    const finalText = out || '（応答が生成できませんでした）';
+    bubble.textContent = finalText;
+    if (out) {
+      conv.messages.push({ role: 'assistant', text: out, meta: statsText(stats) });
+      conv.updatedAt = Date.now();
+    }
+  }
+  renderMessages(); renderConvList(); scheduleSaveConversations();
+  inp.focus();
+}
+
+// ===== ディープリサーチ（多段生成：分解→観点別下書き→統合・推敲） =====
+const DEEP_ANGLES = ['基本的なしくみ', '具体例', '気をつける点'];
+function buildDeepCard(steps) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap bot';
+  const card = document.createElement('div'); card.className = 'deep-card';
+  const head = document.createElement('div'); head.className = 'dc-head';
+  head.textContent = '🔍 ディープリサーチ（複数回の生成と推敲で答えを練っています）';
+  card.appendChild(head);
+  const stepEls = steps.map((s) => {
+    const sd = document.createElement('div'); sd.className = 'deep-step';
+    const t = document.createElement('div'); t.className = 'ds-title';
+    const name = document.createElement('span'); name.textContent = s.title;
+    const st = document.createElement('span'); st.className = 'ds-status'; st.textContent = '待機中';
+    t.appendChild(name); t.appendChild(st);
+    const det = document.createElement('details');
+    const sum = document.createElement('summary'); sum.textContent = '内容を見る';
+    const body = document.createElement('div'); body.className = 'ds-body'; body.textContent = '';
+    det.appendChild(sum); det.appendChild(body);
+    sd.appendChild(t); sd.appendChild(det); card.appendChild(sd);
+    return { row: sd, status: st, body, details: det };
+  });
+  wrap.appendChild(card);
+  logEl.appendChild(wrap);
+  scrollToBottom();
+  return stepEls;
+}
+async function deepStage(hist, cfgOverride, partialEl) {
+  if (cfgOverride && worker) worker.postMessage({ type: 'config', cfg: { ...cfgForWorker(), ...cfgOverride } });
+  const r = await generateOnce(hist, partialEl);
+  pushConfig(); // 段階用パラメータを通常設定へ戻す
+  return r;
+}
+async function doDeepSend(conv, question) {
+  deepAbort = false;
+  const stepDefs = [
+    { title: 'ステップ1：質問を分解する' },
+    ...DEEP_ANGLES.map((a, i) => ({ title: `ステップ${i + 2}：下書き（${a}）` })),
+    { title: 'ステップ5：統合して推敲する' },
+  ];
+  const stepEls = buildDeepCard(stepDefs);
+  const finalWrap = tempWrap({ role: 'assistant', text: '考え中…' });
+  const finalBubble = bubbleOf(finalWrap);
+  setGenerating(true);
+  const steps = [];
+  let lastStats = null, stopped = false;
+  const runStep = async (idx, hist, cfg) => {
+    const el = stepEls[idx];
+    el.status.textContent = '生成中…'; el.details.open = true;
+    setStatusHold(`ディープリサーチ：${stepDefs[idx].title}…`);
+    const r = await deepStage(hist, cfg, el.body);
+    if (r.error) { el.status.textContent = 'エラー'; throw r.error; }
+    el.status.textContent = deepAbort ? '停止' : '完了';
+    el.details.open = false;
+    steps.push({ title: stepDefs[idx].title, body: r.text || '' });
+    if (r.stats) lastStats = r.stats;
+    return r.text || '';
+  };
+  try {
+    const points = await runStep(0,
+      [{ role: 'user', text: question + 'について、考えるポイントを3つ、短く挙げてください。' }],
+      { maxNew: 100 });
+    if (deepAbort) throw new Error('__stopped');
+    const drafts = [];
+    for (let i = 0; i < DEEP_ANGLES.length; i++) {
+      const d = await runStep(i + 1,
+        [{ role: 'user', text: question },
+         { role: 'assistant', text: points },
+         { role: 'user', text: DEEP_ANGLES[i] + 'の面から、短く説明してください。' }],
+        { maxNew: 90 });
+      drafts.push(d);
+      if (deepAbort) throw new Error('__stopped');
+    }
+    const memo = (points + '\n' + drafts.join('\n')).slice(0, 320);
+    setStatusHold('ディープリサーチ：最終回答をまとめています…');
+    const fin = await runStep(DEEP_ANGLES.length + 1,
+      [{ role: 'user', text: question },
+       { role: 'assistant', text: memo },
+       { role: 'user', text: 'では、最終的な答えを分かりやすくまとめてください。' }],
+      { maxNew: Math.min(300, Math.max(settings.maxNew, 200)), temperature: 0.55 });
+    finalBubble.textContent = fin || '（応答が生成できませんでした）';
+    if (fin) {
+      conv.messages.push({ role: 'assistant', text: fin, meta: 'ディープリサーチ（分解→下書き→統合の5段階）' + (lastStats ? ' ・ ' + statsText(lastStats) : ''), deep: steps });
+      conv.updatedAt = Date.now();
+    }
+  } catch (e) {
+    if (e.message === '__stopped' || deepAbort) {
+      stopped = true;
+      const partial = steps.length ? steps[steps.length - 1].body : '';
+      finalBubble.textContent = partial ? partial + '\n（途中で停止しました）' : '（停止しました）';
+      if (partial) {
+        conv.messages.push({ role: 'assistant', text: finalBubble.textContent, meta: 'ディープリサーチ（途中で停止）', deep: steps });
+        conv.updatedAt = Date.now();
+      } else { conv.messages.pop(); }
+    } else {
+      finalBubble.textContent = 'エラー: ' + e.message;
+      conv.messages.pop();
+    }
+  }
+  setGenerating(false);
+  currentPartialEl = null;
+  renderMessages(); renderConvList(); scheduleSaveConversations();
   inp.focus();
 }
 
 async function doStop() {
   if (!generating) return;
+  deepAbort = true;
   if (worker) worker.postMessage({ type: 'stop' });
   if (currentResolve) {
     const r = currentResolve; currentResolve = null;
-    const partial = currentBubble ? currentBubble.textContent : '';
-    r(partial && partial !== '考え中…' ? partial : '', null, null);
+    const partial = currentPartialEl ? currentPartialEl.textContent : '';
+    r({ text: partial && partial !== '考え中…' ? partial : '', stats: null, error: null });
   }
 }
-
 sendBtn.onclick = () => { if (generating) doStop(); else doSend(); };
-document.getElementById('newchat').onclick = () => {
-  if (generating) return;
-  history = []; logEl.innerHTML = '';
-  if (worker) worker.postMessage({ type: 'reset' });
-  statusEl.textContent = '新しいチャットを始めました。話しかけてみてください。';
-  inp.focus();
-};
-inp.addEventListener('keydown', e => { if (e.key === 'Enter') sendBtn.onclick(); });
+$('newchat').onclick = () => startNewConversation();
+$('sb-newchat').onclick = () => { startNewConversation(); closeSidebarMobile(); };
+
+// ===== 入力欄 =====
+function autoResize() {
+  inp.style.height = 'auto';
+  inp.style.height = Math.min(inp.scrollHeight, 140) + 'px';
+}
+function updateCharCount() {
+  const n = inp.value.length;
+  $('charCount').textContent = n > 0 ? n + ' 文字' : '';
+}
+inp.addEventListener('input', () => { autoResize(); updateCharCount(); });
+inp.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendBtn.onclick(); }
+});
+document.querySelectorAll('#sampleChips .chip').forEach((chip) => {
+  chip.onclick = () => { inp.value = chip.textContent; autoResize(); updateCharCount(); inp.focus(); };
+});
+
+// ===== 初期化 =====
+syncSettingUI();
+refreshCacheUI();
+checkModelUpdate();
+syncUserUI();
+(async () => {
+  if (getToken()) {
+    try {
+      const data = await api('/api/me');
+      currentUser = data.user; guestMode = false;
+      syncUserUI();
+    } catch (e) { setToken(''); }
+  }
+  if (sessionStorage.getItem("ochako-auto-start")) {
+    sessionStorage.removeItem("ochako-auto-start");
+    await enterApp();
+    setTimeout(() => { if (!started) startBtn.click(); }, 300);
+  }
+})();
 </script>
 </body>
 </html>
