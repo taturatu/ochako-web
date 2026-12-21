@@ -288,6 +288,10 @@
   .ig-bar > div { height:100%; width:0%; background:var(--accent,#b07d4f); transition:width .2s; }
   .ig-numrow { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--text-2,#6b675f); }
   .ig-numrow input { width:90px; padding:7px 10px; font-size:13px; font-family:inherit; border:1px solid var(--border-strong); border-radius:10px; background:var(--surface); color:var(--text); }
+  .ig-textrow { display:flex; gap:8px; }
+  .ig-textrow input { flex:1; min-width:0; padding:9px 12px; font-size:14px; font-family:inherit; border:1px solid var(--border-strong); border-radius:10px; background:var(--surface); color:var(--text); }
+  #igParsed { margin-top:8px; }
+  #igParsed:empty { display:none; }
   .ig-warn { font-size:12px; color:#c0392b; margin:6px 0 0; }
   #igCanvas { width:min(320px,82vw); height:auto; aspect-ratio:1; image-rendering:pixelated; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); display:block; margin:6px 0 12px; }
 </style>
@@ -488,6 +492,12 @@
         <button class="btn btn-ghost btn-sm" id="ig-back">← チャットに戻る</button>
         <h2><span class="ic ic-image"></span> 画像生成</h2>
         <p class="ig-note">おちゃこの画像生成は、ゼロから学習した拡散モデル（DDPM）があなたのブラウザの中で絵を描く機能です。カテゴリと描くものを選んで、ステップ数を決めたら生成できます。</p>
+        <h3>言葉で指定</h3>
+        <div class="ig-textrow">
+          <input type="text" id="igText" placeholder="例：赤いりんご、大きなうさぎ" autocomplete="off">
+          <button class="btn btn-ghost btn-sm" id="igTextBtn">言葉で決める</button>
+        </div>
+        <p class="ig-note" id="igParsed"></p>
         <h3>カテゴリ</h3>
         <div class="ig-chips" id="igCats"></div>
         <h3>描くもの</h3>
@@ -1996,8 +2006,223 @@ syncUserUI();
     { id: "foodchar", label: "たべもの・キャラ", classes: ["ケーキ", "おにぎり", "アイスクリーム", "雪だるま", "ロボット"] },
   ];
   const $ig = (id) => document.getElementById(id);
-  const state = { phase: "scene", cls: 0, steps: 25, busy: false };
+  const state = { phase: "scene", cls: 0, steps: 25, busy: false, color: null, size: null, parsedRaw: null };
   let worker = null;
+  let lastRaw = null; // 生成直後の 64x64 ImageData（色・大きさの後処理前の原本）
+
+  /* ---- 言葉で指定：辞書・解析・後処理 ----
+   * もの：29クラスの名前とその言い換えを文章から拾い、クラスを特定する。
+   * 色・大きさ：モデルに条件入力がないため、生成後の画像へ後処理で寄せる。
+   *   色＝背景（最頻色）以外の部分の色相を目標色へ寄せる／大きさ＝被写体の
+   *   囲み範囲を拡大・縮小する。拾えた条件と拾えなかった条件は画面に表示する。 */
+  const CLASS_ALIASES = {
+    "昼の空": ["昼の空", "ひるのそら", "昼空", "青空", "あおぞら", "昼", "ひる"],
+    "夕焼け": ["夕焼け", "ゆうやけ", "夕焼", "夕方", "ゆうがた", "夕日", "ゆうひ"],
+    "夜空": ["夜空", "よぞら", "夜の空", "星空", "ほしぞら", "夜", "よる"],
+    "虹": ["虹", "にじ", "レインボー", "れいんぼー"],
+    "家と果物かご": ["家と果物かご", "家とくだものかご", "果物かご", "くだものかご", "フルーツバスケット", "家", "いえ", "ハウス"],
+    "山と川": ["山と川", "やま", "山", "川", "かわ"],
+    "海と島": ["海と島", "海", "うみ", "島", "しま"],
+    "お城": ["お城", "城", "しろ", "キャッスル", "きゃっする"],
+    "りんご": ["りんご", "リンゴ", "林檎", "アップル", "あっぷる"],
+    "バナナ": ["バナナ", "ばなな"],
+    "みかん": ["みかん", "ミカン", "蜜柑", "オレンジ", "おれんじ"],
+    "ぶどう": ["ぶどう", "ブドウ", "葡萄", "グレープ", "ぐれーぷ"],
+    "いちご": ["いちご", "イチゴ", "苺", "ストロベリー", "すとろべりー"],
+    "すいか": ["すいか", "スイカ", "西瓜", "ウォーターメロン"],
+    "ねこ": ["ねこ", "ネコ", "猫", "キャット", "きゃっと"],
+    "いぬ": ["いぬ", "イヌ", "犬", "ドッグ", "どっぐ"],
+    "とり": ["とり", "トリ", "鳥", "バード", "ばーど"],
+    "さかな": ["さかな", "サカナ", "魚", "フィッシュ", "ふぃっしゅ"],
+    "うさぎ": ["うさぎ", "ウサギ", "兎", "ラビット", "らびっと"],
+    "くるま": ["くるま", "クルマ", "車", "自動車", "じどうしゃ", "カー", "かー"],
+    "でんしゃ": ["でんしゃ", "デンシャ", "電車", "列車", "れっしゃ", "トレイン", "とれいん"],
+    "ひこうき": ["ひこうき", "ヒコウキ", "飛行機"],
+    "ふね": ["ふね", "フネ", "船", "ボート", "ぼーと"],
+    "じてんしゃ": ["じてんしゃ", "ジテンシャ", "自転車", "チャリ", "ちゃり"],
+    "ケーキ": ["ケーキ", "けーき"],
+    "おにぎり": ["おにぎり", "オニギリ", "おむすび"],
+    "アイスクリーム": ["アイスクリーム", "あいすくりーむ", "アイス", "あいす"],
+    "雪だるま": ["雪だるま", "ゆきだるま", "雪達磨", "スノーマン", "すのーまん"],
+    "ロボット": ["ロボット", "ろぼっと"],
+  };
+  // 色：hue は度数。special は "white" | "black" | "gray" | "gold" | "silver"。
+  const COLOR_WORDS = [
+    { label: "赤", hue: 0, words: ["赤い", "あかい", "赤", "レッド", "れっど"] },
+    { label: "オレンジ", hue: 30, words: ["オレンジ色", "おれんじ色", "橙色", "だいだいいろ", "橙", "だいだい"] },
+    { label: "黄色", hue: 55, words: ["黄色い", "きいろい", "黄色", "きいろ", "イエロー", "いえろー"] },
+    { label: "緑", hue: 135, words: ["緑色", "みどりいろ", "緑", "みどり", "グリーン", "ぐりーん"] },
+    { label: "水色", hue: 195, words: ["水色", "みずいろ"] },
+    { label: "青", hue: 218, words: ["青い", "あおい", "青", "ブルー", "ぶるー"] },
+    { label: "紫", hue: 275, words: ["紫色", "むらさきいろ", "紫", "むらさき", "パープル", "ぱーぷる"] },
+    { label: "ピンク", hue: 335, words: ["ピンク", "ぴんく", "桃色", "ももいろ"] },
+    { label: "茶色", hue: 24, dark: true, words: ["茶色い", "ちゃいろい", "茶色", "ちゃいろ", "ブラウン", "ぶらうん"] },
+    { label: "白", special: "white", words: ["白い", "しろい", "白", "ホワイト", "ほわいと"] },
+    { label: "黒", special: "black", words: ["黒い", "くろい", "黒", "ブラック", "ぶらっく"] },
+    { label: "グレー", special: "gray", words: ["灰色", "はいいろ", "グレー", "ぐれー", "グレイ", "ぐれい"] },
+    { label: "金色", special: "gold", words: ["金色", "きんいろ", "金", "ゴールド", "ごーるど"] },
+    { label: "銀色", special: "silver", words: ["銀色", "ぎんいろ", "銀", "シルバー", "しるばー"] },
+  ];
+  const SIZE_WORDS = [
+    { label: "大きい", size: "big", words: ["特大", "とくだい", "大きい", "大きな", "おおきい", "おおきな", "でかい", "ビッグ", "びっぐ"] },
+    { label: "小さい", size: "small", words: ["小さい", "小さな", "ちいさい", "ちいさな", "小ぶり", "こぶり", "ミニ", "みに"] },
+  ];
+  // groups の中で最も長い語の一致を探す。span が返るので、色の語と重なる
+  // クラス別名（例：「オレンジ色」の中の「オレンジ」）を除外できる。
+  function longestHit(t, groups, getWords, excludeSpan) {
+    let best = null;
+    groups.forEach((g) => {
+      getWords(g).forEach((w) => {
+        if (!w) return;
+        let idx = t.indexOf(w);
+        while (idx >= 0) {
+          const overlap = excludeSpan && idx < excludeSpan[1] && idx + w.length > excludeSpan[0];
+          if (!overlap) {
+            if (!best || w.length > best.len) best = { g, len: w.length, span: [idx, idx + w.length] };
+            break;
+          }
+          idx = t.indexOf(w, idx + 1);
+        }
+      });
+    });
+    return best;
+  }
+  function parseIgText(raw) {
+    const t = String(raw || "").replace(/[\s　]/g, "");
+    const cHit = longestHit(t, COLOR_WORDS, (g) => g.words, null);
+    let clsHit = null;
+    CATS.forEach((cat) => {
+      cat.classes.forEach((name, ki) => {
+        const hit = longestHit(t, [CLASS_ALIASES[name] || [name]], (x) => x, cHit ? cHit.span : null);
+        if (hit && (!clsHit || hit.len > clsHit.len)) clsHit = { phase: cat.id, cls: ki, name, len: hit.len };
+      });
+    });
+    const sHit = longestHit(t, SIZE_WORDS, (g) => g.words, null);
+    return { cls: clsHit, color: cHit ? cHit.g : null, size: sHit ? sHit.g : null };
+  }
+  function currentClassName() {
+    const cat = CATS.find((c) => c.id === state.phase);
+    return cat ? cat.classes[state.cls] : "";
+  }
+  function applyIgText() {
+    const raw = $ig("igText").value;
+    const p = parseIgText(raw);
+    state.parsedRaw = raw;
+    const parts = [];
+    if (p.cls) {
+      state.phase = p.cls.phase; state.cls = p.cls.cls;
+      renderCats(); renderClasses();
+      parts.push("もの：" + p.cls.name);
+    } else {
+      parts.push("もの：言葉からは見つかりませんでした（今の選択「" + currentClassName() + "」のまま）");
+    }
+    if (p.color) { state.color = p.color; parts.push("色：" + p.color.label); }
+    else { state.color = null; parts.push("色：指定なし"); }
+    if (p.size) { state.size = p.size.size; parts.push("大きさ：" + p.size.label); }
+    else { state.size = null; parts.push("大きさ：指定なし"); }
+    if (!p.cls && !p.color && !p.size) {
+      $ig("igParsed").textContent = "言葉から条件が読み取れませんでした。対応している「もの」は上の29種類、色は 赤・青・緑・黄色・紫・ピンク・水色・オレンジ・茶色・白・黒・グレー・金色・銀色、大きさは 大きい・小さい です。";
+    } else {
+      $ig("igParsed").textContent = "言葉から決めた条件 → " + parts.join(" ／ ");
+    }
+  }
+  $ig("igTextBtn").addEventListener("click", applyIgText);
+  $ig("igText").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyIgText(); } });
+
+  /* ---- 色・大きさの後処理 ---- */
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    if (mx === mn) return [0, 0, l];
+    const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    let h;
+    if (mx === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return [h * 60, s, l];
+  }
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360 / 360;
+    if (s === 0) { const v = Math.round(l * 255); return [v, v, v]; }
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    const f = (t) => {
+      if (t < 0) t += 1; if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    return [Math.round(f(h + 1 / 3) * 255), Math.round(f(h) * 255), Math.round(f(h - 1 / 3) * 255)];
+  }
+  // 背景＝最頻色（4bit量子化）。被写体＝背景から離れたピクセル。
+  function dominantColor(d) {
+    const counts = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      const key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    let bk = 0, bv = -1;
+    counts.forEach((v, k) => { if (v > bv) { bv = v; bk = k; } });
+    return [(((bk >> 8) & 15) << 4) + 8, (((bk >> 4) & 15) << 4) + 8, ((bk & 15) << 4) + 8];
+  }
+  function isBg(d, i, bg) {
+    const dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
+    return dr * dr + dg * dg + db * db < 46 * 46;
+  }
+  function applyColorPost(img, color) {
+    const d = img.data, bg = dominantColor(d);
+    for (let i = 0; i < d.length; i += 4) {
+      if (isBg(d, i, bg)) continue;
+      let [h, s, l] = rgbToHsl(d[i], d[i + 1], d[i + 2]);
+      if (color.special === "white") { s *= 0.2; l = l * 0.35 + 0.62; }
+      else if (color.special === "black") { s *= 0.5; l = l * 0.38; }
+      else if (color.special === "gray") { s *= 0.12; }
+      else if (color.special === "silver") { s *= 0.15; l = l * 0.3 + 0.6; }
+      else if (color.special === "gold") {
+        let diff = 45 - h; if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
+        h = h + Math.max(-28, Math.min(28, diff)) * 0.25 + diff * 0.75; s = Math.max(s, 0.55); l = Math.min(0.72, l * 0.3 + 0.42);
+      } else if (typeof color.hue === "number") {
+        let diff = color.hue - h; if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
+        h = h + Math.max(-28, Math.min(28, diff)) * 0.25 + diff * 0.75;
+        s = Math.max(s, 0.35);
+        if (color.dark) l = Math.min(l, 0.5);
+      }
+      const [r, g, b] = hslToRgb(h, s, l);
+      d[i] = r; d[i + 1] = g; d[i + 2] = b;
+    }
+    return img;
+  }
+  function renderResult() {
+    if (!lastRaw) return;
+    const tmp = document.createElement("canvas");
+    tmp.width = 64; tmp.height = 64;
+    const tctx = tmp.getContext("2d");
+    const img = new ImageData(new Uint8ClampedArray(lastRaw.data), 64, 64);
+    if (state.color) applyColorPost(img, state.color);
+    tctx.putImageData(img, 0, 0);
+    const ctx = $ig("igCanvas").getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    if (state.size) {
+      const d = img.data, bg = dominantColor(d);
+      let x0 = 64, y0 = 64, x1 = -1, y1 = -1;
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+        if (!isBg(d, (y * 64 + x) * 4, bg)) {
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+      ctx.fillStyle = "rgb(" + bg[0] + "," + bg[1] + "," + bg[2] + ")";
+      ctx.fillRect(0, 0, 64, 64);
+      if (x1 >= 0) {
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+        const frac = state.size === "big" ? 0.94 : 0.46;
+        const sc = (frac * 64) / Math.max(bw, bh);
+        const dw = bw * sc, dh = bh * sc;
+        ctx.drawImage(tmp, x0, y0, bw, bh, (64 - dw) / 2, (64 - dh) / 2, dw, dh);
+        return;
+      }
+    }
+    ctx.drawImage(tmp, 0, 0);
+  }
 
   function chipRow(el, items, activeIdx, onPick) {
     el.innerHTML = "";
@@ -2077,6 +2302,8 @@ syncUserUI();
 
   $ig("igGo").addEventListener("click", () => {
     if (state.busy) return;
+    const tv = $ig("igText").value;
+    if (tv.trim() && tv !== state.parsedRaw) applyIgText();
     state.busy = true;
     $ig("igGo").disabled = true;
     $ig("igSave").classList.add("hidden");
@@ -2090,9 +2317,8 @@ syncUserUI();
           if (m.stage === "load") setStatus(m.msg);
           else { setStatus("生成中… " + m.cur + " / " + m.total + " ステップ"); setProg(m.cur / m.total); }
         } else if (m.type === "done") {
-          const ctx = $ig("igCanvas").getContext("2d");
-          const img = new ImageData(new Uint8ClampedArray(m.rgba), 64, 64);
-          ctx.putImageData(img, 0, 0);
+          lastRaw = new ImageData(new Uint8ClampedArray(m.rgba), 64, 64);
+          renderResult();
           setProg(1);
           setStatus("できました！（" + (m.ms / 1000).toFixed(1) + "秒）");
           $ig("igSave").classList.remove("hidden");
