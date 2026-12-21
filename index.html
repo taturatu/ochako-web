@@ -1449,6 +1449,153 @@ function generateOnce(hist, partialEl) {
     worker.postMessage({ type: 'generate', history: withDateTimeContext(hist) });
   });
 }
+
+// ===== 候補生成＋選別（通常モード） =====
+// 返事の候補を複数作り、サイト側の決定的なスコアで「直近の発話・履歴とのつながり」を測って
+// 最良の1つを選ぶ。モデル本体（worker.js・重み）は無変更で、呼び出し側の制御として実装する。
+// 設計：~/workspace/goals/ai-v3/files/v9-beyond-astra-design-20261221.md §4
+const SEL_CANDIDATES = 3;          // 候補数
+const SEL_TIME_BUDGET_MS = 30000;  // 候補を打ち切る合計時間の目安（2つ以上揃っていれば打ち切る）
+
+// 内容語：漢字・カタカナの2文字以上の連なり（形態素解析なしの決定的抽出）
+function selWordSet(text) {
+  const set = new Set();
+  const ms = (text || '').match(/[一-龯々]{2,}|[ァ-ヶー]{2,}/g) || [];
+  for (const m of ms) set.add(m);
+  return set;
+}
+// 文字バイグラム（句読点・記号・空白は除く）
+function selGramSet(text) {
+  const s = (text || '').replace(/[\s、。！？!?・…「」『』（）()【】]/g, '');
+  const set = new Set();
+  for (let i = 0; i + 1 < s.length; i++) set.add(s.slice(i, i + 2));
+  return set;
+}
+function selOverlap(a, b) { let n = 0; for (const x of a) if (b.has(x)) n++; return n; }
+// 漢字1文字の集合（「好き」「青」のような短い内容語を拾うための単位）
+function selKanjiSet(text) {
+  const set = new Set();
+  for (const ch of (text || '')) if (/[一-龯々]/.test(ch)) set.add(ch);
+  return set;
+}
+
+function buildSelContext(hist) {
+  let lastUser = null, prevAi = null;
+  for (let i = hist.length - 1; i >= 0; i--) {
+    if (!lastUser && hist[i].role === 'user') lastUser = hist[i];
+    if (!prevAi && hist[i].role === 'assistant') prevAi = hist[i];
+    if (lastUser && prevAi) break;
+  }
+  const qText = lastUser ? lastUser.text : '';
+  const qWords = selWordSet(qText);
+  const qKanji = selKanjiSet(qText);
+  const histWords = new Set(), histKanji = new Set();
+  for (const m of hist) {
+    if (m === lastUser) continue;
+    for (const w of selWordSet(m.text)) histWords.add(w);
+    for (const k of selKanjiSet(m.text)) histKanji.add(k);
+  }
+  const histOnlyWords = new Set();
+  for (const w of histWords) if (!qWords.has(w)) histOnlyWords.add(w);
+  const histOnlyKanji = new Set();
+  for (const k of histKanji) if (!qKanji.has(k)) histOnlyKanji.add(k);
+  const isQuestion = /[？?]/.test(qText) || /(何|なに|どう|なぜ|どうして|いつ|どこ|だれ|誰|いくつ|どんな|教えて|ですか|でしょうか|なあに)/.test(qText);
+  const isRecall = /(覚えて|言った|だっけ|何だっけ|なんだっけ|私の名前|ぼくの名前|僕の名前)/.test(qText);
+  return {
+    qWords, qKanji, qGrams: selGramSet(qText), histOnlyWords, histOnlyKanji, isQuestion, isRecall,
+    prevAiGrams: prevAi ? selGramSet(prevAi.text) : new Set(),
+    prevAiSentences: prevAi ? prevAi.text.split('。').map((s) => s.trim()).filter(Boolean) : [],
+  };
+}
+
+function scoreCandidate(rawText, ctx) {
+  const text = (rawText || '').trim();
+  if (!text) return -Infinity;
+  let score = 0;
+  const words = selWordSet(text);
+  const grams = selGramSet(text);
+  const kanji = selKanjiSet(text);
+  // 関連性：直近の発話との内容語・漢字・バイグラムの重なり
+  const wHit = selOverlap(words, ctx.qWords);
+  const kHit = selOverlap(kanji, ctx.qKanji);
+  if (ctx.qWords.size > 0) score += 30 * (wHit / ctx.qWords.size);
+  if (ctx.qKanji.size > 0) score += 8 * (kHit / ctx.qKanji.size);
+  if (ctx.qGrams.size > 0) score += 10 * (selOverlap(grams, ctx.qGrams) / ctx.qGrams.size);
+  // 質問に内容が一切重ならない候補は的外れとして大きく減点
+  if (ctx.isQuestion && wHit === 0 && kHit === 0) score -= 15;
+  // 履歴利用：直近の発話に無い、過去の履歴だけの内容語・漢字を使っていれば加点
+  score += Math.min(24, 8 * selOverlap(words, ctx.histOnlyWords) + 5 * selOverlap(kanji, ctx.histOnlyKanji));
+  // 「知らない・聞いていない」系の回避表現は減点（思い出し質問では特に大きく）。
+  // ワーカー側のNG表現ロールバックと同じく、回避で済ませる応答を落とすための項。
+  const DEFLECT = ['知りません', '知らない', 'わかりません', '分かりません', 'わからない', '聞いていません', '聞いていない', '覚えていません', '覚えていない', '存じません', 'お答えできません', '答えられません'];
+  if (DEFLECT.some((p) => text.includes(p))) score -= ctx.isRecall ? 25 : (ctx.isQuestion ? 12 : 4);
+  // 質問への質問返し（内容の重なりなし）は減点
+  if (ctx.isQuestion && /[？?]\s*$/.test(text) && wHit === 0 && kHit === 0) score -= 6;
+  // 繰り返し：候補内部の4文字グラム反復
+  const plain = text.replace(/[\s、。！？!?・…「」『』（）()【】]/g, '');
+  const seen4 = new Map();
+  let rep = 0;
+  for (let i = 0; i + 3 < plain.length; i++) {
+    const g = plain.slice(i, i + 4);
+    const c = (seen4.get(g) || 0) + 1;
+    seen4.set(g, c);
+    if (c > 1) rep++;
+  }
+  score -= Math.min(18, 3 * rep);
+  // 繰り返し：直前のAI返事との重なり（同じ返事の言い直し・同一文の再掲）
+  if (ctx.prevAiGrams.size > 0 && grams.size > 0) {
+    const ratio = selOverlap(grams, ctx.prevAiGrams) / grams.size;
+    if (ratio > 0.5) score -= 15; else if (ratio > 0.35) score -= 8;
+  }
+  for (const s of text.split('。').map((x) => x.trim()).filter(Boolean)) {
+    if (ctx.prevAiSentences.includes(s)) score -= 10;
+  }
+  // 崩壊パターン：同一文字の異常な連続
+  if (/(.)\1{5,}/.test(text)) score -= 15;
+  // 長さの適正
+  const len = text.length;
+  if (len < 4) score -= 20;
+  else if (len < 8) score -= 6;
+  else if (len >= 10 && len <= 120) score += 4;
+  if (len > 200) score -= 6;
+  if (len > 400) score -= 12;
+  return score;
+}
+
+async function generateWithSelection(hist, partialEl) {
+  const ctx = buildSelContext(hist);
+  const t0 = Date.now();
+  const cands = [];
+  let lastStats = null;
+  for (let i = 0; i < SEL_CANDIDATES; i++) {
+    if (i >= 2 && Date.now() - t0 > SEL_TIME_BUDGET_MS) break;
+    if (i === 1) setStatusHold('返事の候補を比べて選んでいます…');
+    const r = await generateOnce(hist, i === 0 ? partialEl : null);
+    if (r.error) {
+      if (cands.length === 0) return r;
+      break;
+    }
+    if (r.stats === null) {
+      // 停止ボタンで解決された：候補があれば最良を、無ければ従来どおり部分テキストを返す
+      if (cands.length === 0) return { text: r.text || '', stats: null, error: null };
+      break;
+    }
+    lastStats = r.stats;
+    if (r.text && r.text.trim()) cands.push({ text: r.text, stats: r.stats, score: scoreCandidate(r.text, ctx) });
+  }
+  if (cands.length === 0) return { text: '', stats: lastStats, error: null };
+  let best = cands[0];
+  for (const c of cands) if (c.score > best.score) best = c;
+  try {
+    window.__lastSelection = {
+      at: new Date().toISOString(),
+      candidates: cands.map((c) => ({ score: Math.round(c.score * 10) / 10, text: c.text })),
+      chosen: best.text,
+    };
+    console.log('[ochako] 候補選別', window.__lastSelection);
+  } catch (_) {}
+  return { text: best.text, stats: best.stats, error: null };
+}
 function statsText(stats) {
   return stats ? `${stats.tps} tok/s ・ 文脈 ${stats.ctx}/${stats.ctxMax} 字${stats.reused > 0 ? ` ・ 前回の計算を ${stats.reused} 字ぶん再利用` : ''}` : '';
 }
@@ -1726,7 +1873,7 @@ async function doSendText(text) {
   const bubble = bubbleOf(wrap);
   setGenerating(true);
   const hist = conv.messages.map((m) => ({ role: m.role, text: m.text }));
-  const { text: out, stats, error } = await generateOnce(hist, bubble);
+  const { text: out, stats, error } = await generateWithSelection(hist, bubble);
   setGenerating(false);
   currentPartialEl = null;
   if (error) {
