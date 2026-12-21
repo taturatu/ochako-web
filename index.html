@@ -1470,7 +1470,7 @@ function withDateTimeContext(hist) {
 
 // --- 現在日時の質問への直接回答 ---
 function tryDateTimeAnswer(text) {
-  let t = text.trim().replace(/[？?。！!]+$/, '');
+  let t = text.trim().replace(/、/g, '').replace(/[？?。！!]+$/, '');
   for (let i = 0; i < 3; i++) {
     const next = t.replace(/(ですか|を教えてください|を教えて|教えて|知りたい|だっけ|かな|でしょう|は)$/, '');
     if (next === t) break;
@@ -1533,7 +1533,16 @@ function normalizeCalcText(text) {
     .replace(/＋/g, '+').replace(/[－−]/g, '-')
     .replace(/[×✕✖＊]/g, '*').replace(/[÷／]/g, '/')
     .replace(/（/g, '(').replace(/）/g, ')')
+    // 式の意味を変えない区切り文字（読点・句点・桁区切りカンマ）は取り除く。
+    // 介入は「式として完全に解釈できた場合」だけなので、会話文が式に化けることはない。
+    .replace(/[、。]/g, '')
+    .replace(/,/g, '')
     .replace(/[\s　]+/g, '');
+}
+
+// 答えに添える式の表示用：元の文から区切り文字だけを取り除く
+function cleanEchoText(text) {
+  return text.replace(/[、]/g, '').replace(/[\s　]+/g, '').replace(/(\d),(?=\d)/g, '$1');
 }
 
 function calcResultText(echo, a, op, b) {
@@ -1588,7 +1597,7 @@ function tryCalcAnswer(text) {
   if (!core) return null;
   // 日付（2026-12-21）や電話番号のような数字列は計算として扱わない
   if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(core) || /^\d{2,4}-\d{2,4}-\d{4}$/.test(core)) return null;
-  const echo = stripQuestionSuffix(text.trim());
+  const echo = cleanEchoText(stripQuestionSuffix(text.trim()));
   const jpOps = [
     { re: new RegExp('^' + NUM_RE + '(?:たす|足す)' + NUM_RE + '$'), op: '+' },
     { re: new RegExp('^' + NUM_RE + '(?:ひく|引く)' + NUM_RE + '$'), op: '-' },
