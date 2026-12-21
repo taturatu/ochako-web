@@ -17,6 +17,7 @@
     --bg:#f7f5f2; --surface:#ffffff; --surface-2:#f0ede6; --border:#e5e1da; --border-strong:#cfc9bf;
     --text:#1f1e1c; --text-2:#44413c; --text-3:#6b675f; --text-4:#9a958a;
     --brand:#2f6f4f; --brand-dark:#265c40; --brand-soft:#eef5f0; --user-bubble:#e8f0e9;
+    --think:#6d5bd0; --think-soft:#f1eefc;
     --danger:#b0483a; --warn-bg:#fdf6e3; --warn-border:#e3d29b; --info-bg:#e8f0fb; --info-border:#b8cfee; --info-btn:#2b5ea7;
     --shadow:0 8px 30px rgba(31,30,28,.10); --radius:14px;
   }
@@ -25,9 +26,32 @@
     --bg:#191817; --surface:#232120; --surface-2:#2c2a28; --border:#3a3733; --border-strong:#55504a;
     --text:#f2f0ec; --text-2:#d8d4cc; --text-3:#a8a399; --text-4:#7d786f;
     --brand:#4cae7c; --brand-dark:#3d9267; --brand-soft:#22302a; --user-bubble:#26392d;
+    --think:#b3a1ec; --think-soft:#2e2a44;
     --danger:#d4695b; --warn-bg:#3a3320; --warn-border:#6b5f33; --info-bg:#22314a; --info-border:#3d5a8a; --info-btn:#5b8bd4;
     --shadow:0 8px 30px rgba(0,0,0,.45);
   }
+  /* ===== SVGアイコン（素材ファイル＋マスクで文字色に追従） ===== */
+  .ic { display:inline-block; width:1.12em; height:1.12em; vertical-align:-0.22em; background:currentColor; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-position:center; mask-position:center; -webkit-mask-size:contain; mask-size:contain; }
+  .ic-lock { -webkit-mask-image:url(icons/lock.svg); mask-image:url(icons/lock.svg); }
+  .ic-chip { -webkit-mask-image:url(icons/chip.svg); mask-image:url(icons/chip.svg); }
+  .ic-bolt { -webkit-mask-image:url(icons/bolt.svg); mask-image:url(icons/bolt.svg); }
+  .ic-offline { -webkit-mask-image:url(icons/offline.svg); mask-image:url(icons/offline.svg); }
+  .ic-sliders { -webkit-mask-image:url(icons/sliders.svg); mask-image:url(icons/sliders.svg); }
+  .ic-chat { -webkit-mask-image:url(icons/chat.svg); mask-image:url(icons/chat.svg); }
+  .ic-image { -webkit-mask-image:url(icons/image.svg); mask-image:url(icons/image.svg); }
+  .ic-search { -webkit-mask-image:url(icons/search.svg); mask-image:url(icons/search.svg); }
+  .ic-gear { -webkit-mask-image:url(icons/gear.svg); mask-image:url(icons/gear.svg); }
+  .ic-user { -webkit-mask-image:url(icons/user.svg); mask-image:url(icons/user.svg); }
+  .ic-home { -webkit-mask-image:url(icons/home.svg); mask-image:url(icons/home.svg); }
+  .ic-logout { -webkit-mask-image:url(icons/logout.svg); mask-image:url(icons/logout.svg); }
+  .ic-key { -webkit-mask-image:url(icons/key.svg); mask-image:url(icons/key.svg); }
+  .ic-target { -webkit-mask-image:url(icons/target.svg); mask-image:url(icons/target.svg); }
+  .ic-copy { -webkit-mask-image:url(icons/copy.svg); mask-image:url(icons/copy.svg); }
+  .ic-pencil { -webkit-mask-image:url(icons/pencil.svg); mask-image:url(icons/pencil.svg); }
+  .ic-trash { -webkit-mask-image:url(icons/trash.svg); mask-image:url(icons/trash.svg); }
+  .ic-menu { -webkit-mask-image:url(icons/menu.svg); mask-image:url(icons/menu.svg); }
+  .ic-waypoints { -webkit-mask-image:url(icons/waypoints.svg); mask-image:url(icons/waypoints.svg); }
+  .card .icon .ic { width:30px; height:30px; vertical-align:middle; }
   * { box-sizing:border-box; }
   html, body { height:100%; }
   body { margin:0; font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","Hiragino Kaku Gothic ProN",system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; }
@@ -38,8 +62,8 @@
 
   /* ===== 共通ボタン ===== */
   .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:11px 22px; border-radius:999px; border:1px solid transparent; font-size:15px; font-weight:600; text-decoration:none; transition:background .15s, border-color .15s; }
-  .btn-primary { background:var(--brand); color:#fff; }
-  .btn-primary:hover { background:var(--brand-dark); }
+  .btn-primary { background:linear-gradient(135deg, var(--brand), var(--brand-dark)); color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.16); }
+  .btn-primary:hover { background:linear-gradient(135deg, var(--brand-dark), var(--brand-dark)); }
   .btn-ghost { background:var(--surface); border-color:var(--border-strong); color:var(--text); }
   .btn-ghost:hover { background:var(--surface-2); }
   .btn-sm { padding:8px 16px; font-size:14px; }
@@ -47,7 +71,7 @@
 
   /* ===== ロゴ ===== */
   .logo { display:inline-flex; align-items:center; gap:10px; font-weight:800; font-size:19px; letter-spacing:.02em; color:var(--text); text-decoration:none; }
-  .logo-mark { width:34px; height:34px; border-radius:10px; background:var(--brand); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none; }
+  .logo-mark { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg, var(--brand), var(--think)); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:19px; flex:none; }
   .logo small { display:block; font-size:11px; font-weight:400; color:var(--text-3); letter-spacing:0; }
 
   /* ===== ランディング ===== */
@@ -55,33 +79,37 @@
   .lp-header { position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }
   .lp-header-in { max-width:1080px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; gap:12px; }
   .lp-header nav { margin-left:auto; display:flex; gap:10px; align-items:center; }
-  .hero { max-width:1080px; margin:0 auto; padding:72px 20px 56px; text-align:center; }
+  .hero { max-width:1080px; margin:0 auto; padding:84px 20px 60px; text-align:center; position:relative; }
+  .hero::before { content:""; position:absolute; inset:-30px 0 auto; height:420px; background:radial-gradient(560px 260px at 50% 0%, var(--brand-soft), transparent 70%), radial-gradient(420px 220px at 78% 30%, var(--think-soft), transparent 70%); pointer-events:none; z-index:-1; }
   .hero-badge { display:inline-block; padding:5px 14px; border-radius:999px; background:var(--brand-soft); color:var(--brand); font-size:13px; font-weight:700; margin-bottom:22px; }
   .hero h1 { font-size:clamp(34px,6vw,56px); line-height:1.25; margin:0 0 18px; font-weight:800; }
-  .hero h1 .accent { color:var(--brand); }
+  .hero h1 .accent { background:linear-gradient(92deg, var(--brand), var(--think)); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .hero p.lead { font-size:clamp(15px,2.4vw,18px); line-height:1.9; color:var(--text-2); max-width:640px; margin:0 auto 32px; }
   .hero-cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
   .hero-note { margin-top:16px; font-size:13px; color:var(--text-4); }
+  .hero-stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:30px; }
+  .hero-stats .stat { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 18px; min-width:128px; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+  .hero-stats .stat b { display:block; font-size:17px; font-weight:800; letter-spacing:.01em; }
+  .hero-stats .stat span { font-size:12px; color:var(--text-3); }
   .lp-section { max-width:1080px; margin:0 auto; padding:36px 20px; width:100%; }
-  .lp-section h2 { font-size:26px; margin:0 0 8px; font-weight:800; }
+  .lp-section h2 { font-size:27px; margin:0 0 10px; font-weight:800; letter-spacing:.01em; }
+  .lp-section h2::after { content:""; display:block; width:44px; height:3px; border-radius:2px; margin-top:10px; background:linear-gradient(90deg, var(--brand), var(--think)); }
   .lp-section .sub { color:var(--text-3); font-size:15px; line-height:1.8; margin:0 0 24px; }
   .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
-  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; }
-  .card .icon { font-size:26px; margin-bottom:10px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; transition:transform .18s, box-shadow .18s; }
+  .card:hover { transform:translateY(-3px); box-shadow:var(--shadow); }
+  .card .icon { width:48px; height:48px; border-radius:14px; background:var(--brand-soft); color:var(--brand); display:flex; align-items:center; justify-content:center; margin-bottom:14px; }
   .card h3 { margin:0 0 8px; font-size:16px; }
   .card p { margin:0; font-size:14px; line-height:1.8; color:var(--text-2); }
   .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; counter-reset:step; }
-  .step { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; }
+  .step { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
   .step .num { width:30px; height:30px; border-radius:50%; background:var(--brand); color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; margin-bottom:12px; }
   .step h3 { margin:0 0 6px; font-size:15px; }
   .step p { margin:0; font-size:14px; line-height:1.8; color:var(--text-2); }
-  .spec-table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; font-size:14px; }
+  .spec-table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; font-size:14px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
   .spec-table th, .spec-table td { padding:13px 16px; text-align:left; border-bottom:1px solid var(--border); vertical-align:top; line-height:1.7; }
   .spec-table tr:last-child th, .spec-table tr:last-child td { border-bottom:0; }
   .spec-table th { width:180px; color:var(--text-3); font-weight:600; background:var(--surface-2); }
-  .honest { background:var(--warn-bg); border:1px solid var(--warn-border); border-radius:var(--radius); padding:20px 22px; font-size:14px; line-height:1.9; }
-  .honest h3 { margin:0 0 8px; font-size:15px; }
-  .honest p { margin:0; }
   footer.lp-footer { margin-top:auto; border-top:1px solid var(--border); }
   .lp-footer-in { max-width:1080px; margin:0 auto; padding:26px 20px; display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center; font-size:13px; color:var(--text-3); }
   .lp-footer-in .spacer { flex:1; }
@@ -140,7 +168,7 @@
   #userMenu button:hover { background:var(--surface-2); }
   #userMenu .sep { height:1px; background:var(--border); margin:6px 4px; }
   #main { flex:1; display:flex; flex-direction:column; min-width:0; }
-  .app-header { padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+  .app-header { padding:12px 16px; background:color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
   .app-header .ttl { font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .app-header small { display:block; font-weight:400; color:var(--text-3); font-size:12px; margin-top:1px; }
   .app-header .spacer { flex:1; }
@@ -172,7 +200,7 @@
   .msg-wrap.bot { align-self:flex-start; align-items:flex-start; }
   .msg { padding:11px 15px; border-radius:16px; white-space:pre-wrap; line-height:1.7; font-size:15px; word-break:break-word; }
   .msg.user { background:var(--user-bubble); border-bottom-right-radius:6px; }
-  .msg.bot { background:var(--surface); border:1px solid var(--border); border-bottom-left-radius:6px; }
+  .msg.bot { background:var(--surface); border:1px solid var(--border); border-bottom-left-radius:6px; box-shadow:0 2px 8px rgba(0,0,0,.04); }
   .msg-tools { display:flex; gap:2px; margin-top:3px; opacity:0; transition:opacity .15s; }
   .msg-wrap:hover .msg-tools, .msg-wrap:focus-within .msg-tools { opacity:1; }
   .msg-tools button { border:0; background:transparent; color:var(--text-4); font-size:12px; padding:4px 8px; border-radius:6px; }
@@ -187,7 +215,7 @@
   .chip:hover { background:var(--surface-2); }
   #bar { border-top:1px solid var(--border); background:var(--surface); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
   #bar .bar-in { max-width:760px; margin:0 auto; }
-  .composer { display:flex; gap:8px; align-items:flex-end; background:var(--bg); border:1px solid var(--border-strong); border-radius:16px; padding:8px; }
+  .composer { display:flex; gap:8px; align-items:flex-end; background:var(--bg); border:1px solid var(--border-strong); border-radius:18px; padding:8px; box-shadow:0 6px 22px rgba(0,0,0,.07); }
   .composer:focus-within { border-color:var(--brand); }
   #inp { flex:1; border:0; background:transparent; resize:none; font-size:16px; line-height:1.5; max-height:140px; padding:7px 6px; color:var(--text); }
   #inp:focus { outline:none; }
@@ -198,8 +226,11 @@
   #modeBar .seg { display:inline-flex; background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:3px; }
   #modeBar .seg button { border:0; background:transparent; padding:7px 15px; border-radius:999px; font-size:13px; font-weight:600; color:var(--text-3); }
   #modeBar .seg button.active { background:var(--surface); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.14); }
+  #modeBar .seg button#mode-think.active { background:var(--think); color:#fff; }
   #modeNote { font-size:12px; color:var(--text-4); display:none; line-height:1.6; }
   #modeBar.deep #modeNote { display:inline; }
+  #modeNoteThink { font-size:12px; color:var(--text-4); display:none; line-height:1.6; }
+  #modeBar.think #modeNoteThink { display:inline; }
   .deep-card { align-self:flex-start; max-width:92%; width:100%; background:var(--surface); border:1px solid var(--border); border-radius:16px; border-bottom-left-radius:6px; padding:13px 15px; }
   .deep-card .dc-head { font-size:13px; font-weight:700; color:var(--brand); margin-bottom:8px; display:flex; align-items:center; gap:8px; }
   .deep-step { border-top:1px solid var(--border); padding:8px 0; }
@@ -209,6 +240,9 @@
   .deep-step details { margin-top:5px; }
   .deep-step summary { font-size:12px; color:var(--text-3); cursor:pointer; }
   .deep-step .ds-body { font-size:13px; line-height:1.7; color:var(--text-2); white-space:pre-wrap; margin-top:5px; background:var(--surface-2); border-radius:10px; padding:9px 11px; max-height:220px; overflow-y:auto; }
+  .think-card { align-self:flex-start; max-width:92%; width:100%; background:var(--think-soft); border:1px solid var(--think); border-radius:16px; border-bottom-left-radius:6px; padding:13px 15px; }
+  .think-card .dc-head { font-size:13px; font-weight:700; color:var(--think); margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+  .think-card .deep-step { border-top-color:var(--border); }
   .bar-meta { display:flex; justify-content:space-between; gap:12px; margin-top:7px; font-size:12px; color:var(--text-4); }
   #status { flex:1; min-height:1.2em; }
   #charCount { flex:none; font-variant-numeric:tabular-nums; }
@@ -280,18 +314,27 @@
       <button class="btn btn-ghost" id="lp-cta-guest">ゲストとして試す</button>
     </div>
     <p class="hero-note">アカウントは Cloudflare 上に保存され、別の端末からもログインできます。ゲスト利用では会話は保存されません。</p>
+    <div class="hero-stats">
+      <div class="stat"><b>約6,360万</b><span>パラメータ数</span></div>
+      <div class="stat"><b>279,680</b><span>学習ステップ</span></div>
+      <div class="stat"><b>ブラウザ内</b><span>推論の実行場所</span></div>
+      <div class="stat"><b>3モード</b><span>通常／深く考える／ディープリサーチ</span></div>
+    </div>
   </section>
 
   <section class="lp-section">
     <h2>特徴</h2>
-    <p class="sub">大きなAIの力を借りず、小さな自作モデルが端末の中で完結して動くことにこだわりました。</p>
+    <p class="sub">おちゃこAIは、ゼロから作った自作モデルがあなたの端末の中で完結して動くAIサービスです。</p>
     <div class="cards">
-      <div class="card"><div class="icon">🔒</div><h3>プライバシー</h3><p>推論はすべてあなたの端末の中で行われます。会話の文章が外部のサーバーに送信されることはありません。</p></div>
-      <div class="card"><div class="icon">🧠</div><h3>完全自作のモデル</h3><p>アーキテクチャも学習もゼロから。文字単位で読み書きする小さなTransformer（約6,360万パラメータ）です。</p></div>
-      <div class="card"><div class="icon">⚡</div><h3>端末で高速に</h3><p>KVキャッシュで前回の計算を再利用し、2ターン目以降の応答を速くしています。軽量版はINT8量子化で約78MBです。</p></div>
-      <div class="card"><div class="icon">📴</div><h3>オフラインでも</h3><p>モデルをブラウザに保存しておけば、次回からはダウンロードなし。機内モードでも開けます。</p></div>
-      <div class="card"><div class="icon">🎛️</div><h3>調整できる生成</h3><p>温度・top_k・繰り返しペナルティなどを設定で変えられます。「堅実」「バランス」「ひらめき」のプリセット付きです。</p></div>
-      <div class="card"><div class="icon">💬</div><h3>会話の保存</h3><p>アカウントを作ると、会話履歴がアカウントごとにこの端末へ保存され、続きから話せます。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-lock"></span></div><h3>プライバシー</h3><p>推論はすべてあなたの端末の中で行われます。会話の文章が外部のサーバーに送信されることはありません。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-chip"></span></div><h3>ゼロから作ったモデル</h3><p>アーキテクチャも学習もゼロから。文字単位で読み書きするTransformer（約6,360万パラメータ）です。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-bolt"></span></div><h3>端末で高速に</h3><p>KVキャッシュで前回の計算を再利用し、2ターン目以降の応答を速くしています。軽量版はINT8量子化で約78MBです。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-offline"></span></div><h3>オフラインでも</h3><p>モデルをブラウザに保存しておけば、次回からはダウンロードなし。機内モードでも開けます。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-sliders"></span></div><h3>調整できる生成</h3><p>温度・top_k・繰り返しペナルティなどを設定で変えられます。「堅実」「バランス」「ひらめき」のプリセット付きです。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-waypoints"></span></div><h3>深く考えるモード</h3><p>答える前に、考えの道筋を立てて見直すステップを挟みます。考えた過程は折りたたみで確認できます。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-search"></span></div><h3>ディープリサーチモード</h3><p>質問を分解し、観点ごとの下書きを統合・推敲して答えを練るモードです。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-image"></span></div><h3>画像生成</h3><p>ゼロから学習した拡散モデル（DDPM）が、ブラウザの中で絵を描きます。カテゴリとステップ数を選んで生成できます。</p></div>
+      <div class="card"><div class="icon"><span class="ic ic-chat"></span></div><h3>会話の保存</h3><p>アカウントを作ると、会話履歴がアカウントごとにこの端末へ保存され、続きから話せます。</p></div>
     </div>
   </section>
 
@@ -320,13 +363,6 @@
     </table>
   </section>
 
-  <section class="lp-section">
-    <h2>アカウントについて</h2>
-    <div class="honest">
-      <h3>正直にお伝えします</h3>
-      <p>アカウントは <b>Cloudflare（Workers＋KV）のサーバー側に保存</b> されます。パスワードは平文では保存せず、PBKDF2 でハッシュ化して保存します。ログインすれば、別の端末やブラウザからも同じアカウントで会話の続きを話せます。会話履歴もアカウントに紐づけて保存されるため、<b>履歴保存の目的で会話内容が Cloudflare へ送信・保存されます</b>（AIの推論＝返事の生成そのものは、これまでどおりあなたの端末の中で完結します）。なお、パスワードを忘れた場合の再発行機能はまだありません。大切な情報は会話に書かないでください。</p>
-    </div>
-  </section>
 
   <footer class="lp-footer"><div class="lp-footer-in">
     <span>おちゃこAI v5 ・ step 279,680</span>
@@ -378,7 +414,7 @@
       <a class="logo" href="#" id="sb-home"><span class="logo-mark">茶</span><span>おちゃこAI<small>v5 ・ step 279,680</small></span></a>
     </div>
     <button class="btn btn-primary sb-new" id="sb-newchat">＋ 新しいチャット</button>
-    <button class="btn btn-ghost sb-new" id="sb-imggen">🎨 画像生成</button>
+    <button class="btn btn-ghost sb-new" id="sb-imggen"><span class="ic ic-image"></span> 画像生成</button>
     <div class="sb-list" id="convList"></div>
     <div class="sb-foot">
       <button class="user-chip" id="userChip">
@@ -391,14 +427,14 @@
 
   <div id="main">
     <div class="app-header">
-      <button class="icon-btn" id="menuBtn" aria-label="メニュー">☰</button>
+      <button class="icon-btn" id="menuBtn" aria-label="メニュー"><span class="ic ic-menu"></span></button>
       <div style="min-width:0">
         <span class="ttl" id="chatTitle">新しいチャット</span>
         <small id="chatSub">モデル未読み込み</small>
       </div>
       <span class="spacer"></span>
       <button class="btn btn-ghost btn-sm" id="newchat">＋ 新規</button>
-      <button class="btn btn-ghost btn-sm" id="gear">⚙ 設定</button>
+      <button class="btn btn-ghost btn-sm" id="gear"><span class="ic ic-gear"></span> 設定</button>
     </div>
 
     <div id="scrollArea">
@@ -435,7 +471,7 @@
       <div class="empty-state hidden" id="emptyState">
         <span class="logo-mark">茶</span>
         <h2 id="emptyGreet">こんにちは</h2>
-        <p>おちゃこは小さな自作AIです。できることは限られますが、端末の中だけで一生懸命考えます。気軽に話しかけてみてください。</p>
+        <p>おちゃこAIは、あなたの端末の中で動く自作AIです。気軽に話しかけてみてください。</p>
         <div class="chips" id="sampleChips">
           <button class="chip">こんにちは</button>
           <button class="chip">好きな食べ物は？</button>
@@ -450,8 +486,8 @@
     <div id="imgPanel" class="hidden">
       <div class="ig-wrap">
         <button class="btn btn-ghost btn-sm" id="ig-back">← チャットに戻る</button>
-        <h2>🎨 画像生成（自作モデル）</h2>
-        <p class="ig-note">おちゃこの画像生成モデルは、既存モデルの流用ではなく、<b>ゼロから学習した完全自作の拡散モデル（DDPM）</b>です。生成はサーバーではなく、あなたのブラウザの中で行われます。出てくるのは <b>64×64ピクセル</b> の小さなイラストです。カテゴリごとにモデル（約63MB）を初回だけ読み込みます。</p>
+        <h2><span class="ic ic-image"></span> 画像生成</h2>
+        <p class="ig-note">おちゃこの画像生成は、ゼロから学習した拡散モデル（DDPM）があなたのブラウザの中で絵を描く機能です。カテゴリと描くものを選んで、ステップ数を決めたら生成できます。</p>
         <h3>カテゴリ</h3>
         <div class="ig-chips" id="igCats"></div>
         <h3>描くもの</h3>
@@ -486,9 +522,11 @@
       <div id="modeBar">
         <div class="seg" role="group" aria-label="モード切替">
           <button id="mode-normal" class="active">通常</button>
-          <button id="mode-deep">🔍 ディープリサーチ</button>
+          <button id="mode-think">深く考える</button>
+          <button id="mode-deep"><span class="ic ic-search"></span> ディープリサーチ</button>
         </div>
-        <span id="modeNote">複数回の生成と推敲で答えを練るモードです（外部検索はしません）</span>
+        <span id="modeNoteThink">道筋を立てて、見直してから答えるモードです。通常より時間がかかります</span>
+        <span id="modeNote">質問を分解し、観点ごとの下書きを統合して答えを練るモードです</span>
       </div>
       <div class="composer">
         <textarea id="inp" rows="1" placeholder="メッセージを入力（Enterで送信、Shift+Enterで改行）" autocomplete="off"></textarea>
@@ -501,21 +539,21 @@
 
 <!-- ユーザーメニュー -->
 <div id="userMenu">
-  <button id="um-account">👤 アカウント設定</button>
-  <button id="um-settings">⚙ 生成の設定</button>
-  <button id="um-home">🏠 トップページへ</button>
+  <button id="um-account"><span class="ic ic-user"></span> アカウント設定</button>
+  <button id="um-settings"><span class="ic ic-gear"></span> 生成の設定</button>
+  <button id="um-home"><span class="ic ic-home"></span> トップページへ</button>
   <div class="sep"></div>
-  <button id="um-logout">🚪 ログアウト</button>
-  <button id="um-login" class="hidden">🔑 ログイン / アカウント作成</button>
+  <button id="um-logout"><span class="ic ic-logout"></span> ログアウト</button>
+  <button id="um-login" class="hidden"><span class="ic ic-key"></span> ログイン / アカウント作成</button>
 </div>
 
 <!-- 生成の設定モーダル -->
 <div class="modal-bg" id="settingsModal"><div class="modal" id="settings">
   <h2>生成の設定 <button class="icon-btn x" data-close="settingsModal" aria-label="閉じる">✕</button></h2>
   <div>
-    <button class="mbtn preset" data-preset="steady">🎯 堅実</button>
-    <button class="mbtn preset" data-preset="balance">💬 バランス（標準）</button>
-    <button class="mbtn preset" data-preset="flash">🎨 ひらめき</button>
+    <button class="mbtn preset" data-preset="steady"><span class="ic ic-target"></span> 堅実</button>
+    <button class="mbtn preset" data-preset="balance"><span class="ic ic-chat"></span> バランス（標準）</button>
+    <button class="mbtn preset" data-preset="flash"><span class="ic ic-bolt"></span> ひらめき</button>
   </div>
   <div class="row"><label>温度（返しのばらつき）</label><input type="range" id="set-temp" min="0.1" max="1.5" step="0.05"><span class="val" id="val-temp"></span></div>
   <div class="row"><label>top_k（候補の数）</label><input type="range" id="set-topk" min="1" max="100" step="1"><span class="val" id="val-topk"></span></div>
@@ -672,9 +710,9 @@ function renderConvList() {
     const ttl = document.createElement('span'); ttl.className = 'ttl'; ttl.textContent = c.title || '新しいチャット';
     const date = document.createElement('span'); date.className = 'date'; date.textContent = fmtDate(c.updatedAt);
     const acts = document.createElement('span'); acts.className = 'acts';
-    const ren = document.createElement('button'); ren.className = 'icon-btn'; ren.textContent = '✏️'; ren.title = '名前を変更';
+    const ren = document.createElement('button'); ren.className = 'icon-btn'; ren.innerHTML = '<span class="ic ic-pencil"></span>'; ren.title = '名前を変更';
     ren.onclick = (ev) => { ev.stopPropagation(); renameConversation(c.id); };
-    const del = document.createElement('button'); del.className = 'icon-btn'; del.textContent = '🗑'; del.title = '削除';
+    const del = document.createElement('button'); del.className = 'icon-btn'; del.innerHTML = '<span class="ic ic-trash"></span>'; del.title = '削除';
     del.onclick = (ev) => { ev.stopPropagation(); deleteConversation(c.id); };
     acts.appendChild(ren); acts.appendChild(del);
     item.appendChild(ttl); item.appendChild(date); item.appendChild(acts);
@@ -735,9 +773,26 @@ function makeMsgWrap(msg) {
   if (msg.role === 'assistant' && Array.isArray(msg.deep) && msg.deep.length) {
     const card = document.createElement('div'); card.className = 'deep-card';
     const head = document.createElement('div'); head.className = 'dc-head';
-    head.textContent = '🔍 ディープリサーチの過程';
+    head.innerHTML = '<span class="ic ic-search"></span> ディープリサーチの過程';
     card.appendChild(head);
     for (const step of msg.deep) {
+      const sd = document.createElement('div'); sd.className = 'deep-step';
+      const t = document.createElement('div'); t.className = 'ds-title';
+      t.innerHTML = '<span>✓</span><span>' + esc(step.title) + '</span>';
+      const det = document.createElement('details');
+      const sum = document.createElement('summary'); sum.textContent = '内容を見る';
+      const body = document.createElement('div'); body.className = 'ds-body'; body.textContent = step.body || '';
+      det.appendChild(sum); det.appendChild(body);
+      sd.appendChild(t); sd.appendChild(det); card.appendChild(sd);
+    }
+    wrap.appendChild(card);
+  }
+  if (msg.role === 'assistant' && Array.isArray(msg.think) && msg.think.length) {
+    const card = document.createElement('div'); card.className = 'think-card';
+    const head = document.createElement('div'); head.className = 'dc-head';
+    head.textContent = '考えた過程';
+    card.appendChild(head);
+    for (const step of msg.think) {
       const sd = document.createElement('div'); sd.className = 'deep-step';
       const t = document.createElement('div'); t.className = 'ds-title';
       t.innerHTML = '<span>✓</span><span>' + esc(step.title) + '</span>';
@@ -755,11 +810,11 @@ function makeMsgWrap(msg) {
   wrap.appendChild(bubble);
   if (msg.role === 'assistant') {
     const tools = document.createElement('div'); tools.className = 'msg-tools';
-    const cp = document.createElement('button'); cp.textContent = '📋 コピー';
+    const cp = document.createElement('button'); cp.innerHTML = '<span class="ic ic-copy"></span> コピー';
     cp.onclick = async () => {
-      try { await navigator.clipboard.writeText(msg.text); cp.textContent = '✓ コピーしました'; }
+      try { await navigator.clipboard.writeText(msg.text); cp.textContent = 'コピーしました'; }
       catch (e) { prompt('このテキストをコピーしてください', msg.text); }
-      setTimeout(() => { cp.textContent = '📋 コピー'; }, 1600);
+      setTimeout(() => { cp.innerHTML = '<span class="ic ic-copy"></span> コピー'; }, 1600);
     };
     tools.appendChild(cp); wrap.appendChild(tools);
     if (msg.meta) { const m = document.createElement('div'); m.className = 'meta'; m.textContent = msg.meta; wrap.appendChild(m); }
@@ -981,14 +1036,14 @@ const versionKey = () => "ochako-model-version-" + settings.model;
 
 // ===== 待ち時間の読み物 =====
 const TIPS = [
-  "💡 おちゃこは約6,360万パラメータの自作Transformer。大きなAIの「蒸留」ではなく、ゼロから学習しています。",
-  "💡 文字単位トークナイザ採用。1文字ずつ読んで、1文字ずつ考えて返事を作ります。",
-  "💡 会話は「ユーザー：… AI：…」という型で学習しました。この型でプロンプトを組むと一番よく喋ります。",
-  "💡 推論はすべてこの端末の中で完結します。生成のために文章がサーバーへ送られることはありません。",
-  "💡 軽量モデルはINT8量子化で約78MB。精度を保ったまま約1/3に圧縮されています。",
-  "💡 2回目以降の会話は、前回の計算結果（KVキャッシュ）を再利用して初動を速くしています。",
-  "💡 設定（⚙）から温度やtop_kを変えると、返事の性格が変わります。「ひらめき」は温度0.95です。",
-  "💡 ディープリサーチモードでは、分解→下書き→統合と複数回の生成で答えを練ります。",
+  "おちゃこは約6,360万パラメータの自作Transformer。大きなAIの「蒸留」ではなく、ゼロから学習しています。",
+  "文字単位トークナイザ採用。1文字ずつ読んで、1文字ずつ考えて返事を作ります。",
+  "会話は「ユーザー：… AI：…」という型で学習しました。この型でプロンプトを組むと一番よく喋ります。",
+  "推論はすべてこの端末の中で完結します。生成のために文章がサーバーへ送られることはありません。",
+  "軽量モデルはINT8量子化で約78MB。精度を保ったまま約1/3に圧縮されています。",
+  "2回目以降の会話は、前回の計算結果（KVキャッシュ）を再利用して初動を速くしています。",
+  "設定から温度やtop_kを変えると、返事の性格が変わります。「ひらめき」は温度0.95です。",
+  "ディープリサーチモードでは、分解→下書き→統合と複数回の生成で答えを練ります。",
 ];
 let tipsTimer = null, tipsIdx = 0;
 function startTips() {
@@ -1233,7 +1288,7 @@ $('mu-now').onclick = async () => {
 const autoLowMem = !!((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2));
 const autoModel = autoLowMem ? 'light' : ((navigator.deviceMemory && navigator.deviceMemory <= 4) ? 'light' : 'standard');
 const autoThreads = 1;
-const SETTING_DEFAULTS = { temperature: 0.65, topK: 40, repPenalty: 1.15, maxNew: autoLowMem ? 100 : 150, threads: autoThreads, ep: 'auto', model: autoModel, lowmem: autoLowMem, deep: false };
+const SETTING_DEFAULTS = { temperature: 0.65, topK: 40, repPenalty: 1.15, maxNew: autoLowMem ? 100 : 150, threads: autoThreads, ep: 'auto', model: autoModel, lowmem: autoLowMem, deep: false, think: false };
 function effCfg(c) {
   return { ...c, threads: c.lowmem ? 1 : c.threads, maxSeq: c.lowmem ? 256 : 512, lowMem: !!c.lowmem };
 }
@@ -1317,15 +1372,21 @@ $('set-restart').onclick = async () => {
   sendBtn.disabled = false;
 };
 
-// ===== モード切替（通常／ディープリサーチ） =====
+// ===== モード切替（通常／深く考える／ディープリサーチ） =====
 function syncModeUI() {
-  $('mode-normal').classList.toggle('active', !settings.deep);
-  $('mode-deep').classList.toggle('active', !!settings.deep);
-  $('modeBar').classList.toggle('deep', !!settings.deep);
-  inp.placeholder = settings.deep ? 'ディープリサーチで聞いてみる（Enterで送信）' : 'メッセージを入力（Enterで送信、Shift+Enterで改行）';
+  const mode = settings.deep ? 'deep' : (settings.think ? 'think' : 'normal');
+  $('mode-normal').classList.toggle('active', mode === 'normal');
+  $('mode-think').classList.toggle('active', mode === 'think');
+  $('mode-deep').classList.toggle('active', mode === 'deep');
+  $('modeBar').classList.toggle('deep', mode === 'deep');
+  $('modeBar').classList.toggle('think', mode === 'think');
+  inp.placeholder = mode === 'deep' ? 'ディープリサーチで聞いてみる（Enterで送信）'
+    : mode === 'think' ? '深く考えてほしいことを聞いてみる（Enterで送信）'
+    : 'メッセージを入力（Enterで送信、Shift+Enterで改行）';
 }
-$('mode-normal').onclick = () => { settings.deep = false; saveSettings(); syncModeUI(); };
-$('mode-deep').onclick = () => { settings.deep = true; saveSettings(); syncModeUI(); };
+$('mode-normal').onclick = () => { settings.deep = false; settings.think = false; saveSettings(); syncModeUI(); };
+$('mode-think').onclick = () => { settings.think = true; settings.deep = false; saveSettings(); syncModeUI(); };
+$('mode-deep').onclick = () => { settings.deep = true; settings.think = false; saveSettings(); syncModeUI(); };
 
 // ===== 生成まわり =====
 function setGenerating(on) {
@@ -1375,6 +1436,7 @@ async function doSend() {
   conv.updatedAt = Date.now();
   renderConvList(); renderMessages(); scheduleSaveConversations();
   if (settings.deep) { await doDeepSend(conv, text); return; }
+  if (settings.think) { await doThinkSend(conv, text); return; }
   const wrap = tempWrap({ role: 'assistant', text: '考え中…' });
   const bubble = bubbleOf(wrap);
   setGenerating(true);
@@ -1404,7 +1466,7 @@ function buildDeepCard(steps) {
   wrap.className = 'msg-wrap bot';
   const card = document.createElement('div'); card.className = 'deep-card';
   const head = document.createElement('div'); head.className = 'dc-head';
-  head.textContent = '🔍 ディープリサーチ（複数回の生成と推敲で答えを練っています）';
+  head.innerHTML = '<span class="ic ic-search"></span> ディープリサーチ（複数回の生成と推敲で答えを練っています）';
   card.appendChild(head);
   const stepEls = steps.map((s) => {
     const sd = document.createElement('div'); sd.className = 'deep-step';
@@ -1489,6 +1551,101 @@ async function doDeepSend(conv, question) {
       finalBubble.textContent = partial ? partial + '\n（途中で停止しました）' : '（停止しました）';
       if (partial) {
         conv.messages.push({ role: 'assistant', text: finalBubble.textContent, meta: 'ディープリサーチ（途中で停止）', deep: steps });
+        conv.updatedAt = Date.now();
+      } else { conv.messages.pop(); }
+    } else {
+      finalBubble.textContent = 'エラー: ' + e.message;
+      conv.messages.pop();
+    }
+  }
+  setGenerating(false);
+  currentPartialEl = null;
+  renderMessages(); renderConvList(); scheduleSaveConversations();
+  inp.focus();
+}
+
+// ===== 深く考える（多段生成：道筋→見直し→最終回答） =====
+function buildThinkCard(steps) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap bot';
+  const card = document.createElement('div'); card.className = 'think-card';
+  const head = document.createElement('div'); head.className = 'dc-head';
+  head.textContent = '深く考えています（道筋を立てて、見直してから答えます）';
+  card.appendChild(head);
+  const stepEls = steps.map((s) => {
+    const sd = document.createElement('div'); sd.className = 'deep-step';
+    const t = document.createElement('div'); t.className = 'ds-title';
+    const name = document.createElement('span'); name.textContent = s.title;
+    const st = document.createElement('span'); st.className = 'ds-status'; st.textContent = '待機中';
+    t.appendChild(name); t.appendChild(st);
+    const det = document.createElement('details');
+    const sum = document.createElement('summary'); sum.textContent = '内容を見る';
+    const body = document.createElement('div'); body.className = 'ds-body'; body.textContent = '';
+    det.appendChild(sum); det.appendChild(body);
+    sd.appendChild(t); sd.appendChild(det); card.appendChild(sd);
+    return { row: sd, status: st, body, details: det };
+  });
+  wrap.appendChild(card);
+  logEl.appendChild(wrap);
+  scrollToBottom();
+  return stepEls;
+}
+async function doThinkSend(conv, question) {
+  deepAbort = false;
+  const stepDefs = [
+    { title: 'ステップ1：考えの道筋を立てる' },
+    { title: 'ステップ2：見直して、別の角度から検討する' },
+    { title: 'ステップ3：最終回答をまとめる' },
+  ];
+  const stepEls = buildThinkCard(stepDefs);
+  const finalWrap = tempWrap({ role: 'assistant', text: '考え中…' });
+  const finalBubble = bubbleOf(finalWrap);
+  setGenerating(true);
+  const steps = [];
+  let lastStats = null;
+  // 通常チャットの延長として、これまでの会話の流れも考える材料に入れる（直近6件まで）
+  const prior = conv.messages.slice(0, -1).slice(-6).map((m) => ({ role: m.role, text: m.text }));
+  const runStep = async (idx, hist, cfg) => {
+    const el = stepEls[idx];
+    el.status.textContent = '生成中…'; el.details.open = true;
+    setStatusHold(`深く考える：${stepDefs[idx].title}…`);
+    const r = await deepStage(hist, cfg, el.body);
+    if (r.error) { el.status.textContent = 'エラー'; throw r.error; }
+    el.status.textContent = deepAbort ? '停止' : '完了';
+    el.details.open = false;
+    steps.push({ title: stepDefs[idx].title, body: r.text || '' });
+    if (r.stats) lastStats = r.stats;
+    return r.text || '';
+  };
+  try {
+    const draft = await runStep(0,
+      [...prior, { role: 'user', text: question + 'について、答える前に、考える道筋を短く書いてください。' }],
+      { maxNew: 100 });
+    if (deepAbort) throw new Error('__stopped');
+    const review = await runStep(1,
+      [...prior, { role: 'user', text: question },
+       { role: 'assistant', text: draft },
+       { role: 'user', text: 'その考えを見直して、別の角度からも検討してください。' }],
+      { maxNew: 100 });
+    if (deepAbort) throw new Error('__stopped');
+    const memo = (draft + '\n' + review).slice(0, 320);
+    setStatusHold('深く考える：最終回答をまとめています…');
+    const fin = await runStep(2,
+      [...prior, { role: 'user', text: question },
+       { role: 'assistant', text: memo },
+       { role: 'user', text: 'では、じっくり考えたうえで、最終的な答えを分かりやすく教えてください。' }],
+      { maxNew: Math.min(300, Math.max(settings.maxNew, 200)), temperature: 0.55 });
+    finalBubble.textContent = fin || '（応答が生成できませんでした）';
+    if (fin) {
+      conv.messages.push({ role: 'assistant', text: fin, meta: '深く考える（道筋→見直し→回答の3段階）' + (lastStats ? ' ・ ' + statsText(lastStats) : ''), think: steps });
+      conv.updatedAt = Date.now();
+    }
+  } catch (e) {
+    if (e.message === '__stopped' || deepAbort) {
+      const partial = steps.length ? steps[steps.length - 1].body : '';
+      finalBubble.textContent = partial ? partial + '\n（途中で停止しました）' : '（停止しました）';
+      if (partial) {
+        conv.messages.push({ role: 'assistant', text: finalBubble.textContent, meta: '深く考える（途中で停止）', think: steps });
         conv.updatedAt = Date.now();
       } else { conv.messages.pop(); }
     } else {

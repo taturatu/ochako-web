@@ -22,8 +22,12 @@
 // v15（2026-12-21）：画像生成（自作DDPM・imgworker.js）を追加。imgworker.js を殻リソースに加え、
 // COEP ヘッダ付きで配信されるようにする（crossOriginIsolated なページではヘッダなしの Worker は起動できないため）。
 // v16（2026-12-21）：画像生成のステップ数に 100／140／160／200 のプリセットと数値入力（1〜1000）を追加した版を届けるための版上げ。
-const SHELL_CACHE = "ochako-shell-v16";
-const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg"];
+// v17（2026-12-21）：「深く考える」モード追加、UI絵文字のSVGアイコン化、但し書き文言の削除、ランディング／チャットUIのデザイン刷新を届けるための版上げ。
+const SHELL_CACHE = "ochako-shell-v17";
+const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg",
+  "./icons/lock.svg", "./icons/chip.svg", "./icons/bolt.svg", "./icons/offline.svg", "./icons/sliders.svg", "./icons/chat.svg",
+  "./icons/image.svg", "./icons/search.svg", "./icons/gear.svg", "./icons/user.svg", "./icons/home.svg", "./icons/logout.svg",
+  "./icons/key.svg", "./icons/target.svg", "./icons/copy.svg", "./icons/pencil.svg", "./icons/trash.svg", "./icons/menu.svg", "./icons/waypoints.svg"];
 const CDN_URLS = [
   "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js",
   "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort-wasm-simd-threaded.wasm",
