@@ -24,7 +24,8 @@
 // v16（2026-12-21）：画像生成のステップ数に 100／140／160／200 のプリセットと数値入力（1〜1000）を追加した版を届けるための版上げ。
 // v17（2026-12-21）：「深く考える」モード追加、UI絵文字のSVGアイコン化、但し書き文言の削除、ランディング／チャットUIのデザイン刷新を届けるための版上げ。
 // v18（2026-12-21）：モデル未準備でも送信ボタンを押せるようにし、押すと自動でモデル準備を開始して完了後にそのまま送信する版を届けるための版上げ。
-const SHELL_CACHE = "ochako-shell-v18";
+// v19（2026-12-21）：計算と現在日時をサイト側で正確に処理する版を届けるための版上げ（計算は記号式・日本語式ともコードで計算し、日時の質問には端末の現在日時で回答。あわせて生成時の文脈へ現在日時を渡す）。
+const SHELL_CACHE = "ochako-shell-v19";
 const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg",
   "./icons/lock.svg", "./icons/chip.svg", "./icons/bolt.svg", "./icons/offline.svg", "./icons/sliders.svg", "./icons/chat.svg",
   "./icons/image.svg", "./icons/search.svg", "./icons/gear.svg", "./icons/user.svg", "./icons/home.svg", "./icons/logout.svg",

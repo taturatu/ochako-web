@@ -1435,7 +1435,7 @@ function generateOnce(hist, partialEl) {
   return new Promise((resolve) => {
     currentResolve = resolve;
     currentPartialEl = partialEl || null;
-    worker.postMessage({ type: 'generate', history: hist });
+    worker.postMessage({ type: 'generate', history: withDateTimeContext(hist) });
   });
 }
 function statsText(stats) {
@@ -1449,10 +1449,210 @@ function tempWrap(msg) {
 }
 function bubbleOf(wrap) { return wrap.querySelector('.msg'); }
 
+// ===== サイト側で正確に答える処理（計算・現在日時） =====
+// 計算と現在日時はモデル生成に任せず、ブラウザのコードで正確に処理する。
+// 「式として解釈できる場合」「日時を聞く文だと判定できる場合」にだけ介入し、
+// 普通の会話・質問には一切触れない。
+
+const WEEKDAYS = ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日'];
+function datePart(d) { return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`; }
+function timePart(d) { return `${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`; }
+
+// 生成のたびに、現在日時を短いやり取りの形で文脈の先頭へ渡す
+function withDateTimeContext(hist) {
+  const now = new Date();
+  const ctx = [
+    { role: 'user', text: '今の日時を教えてください。' },
+    { role: 'assistant', text: `今は${datePart(now)}（${WEEKDAYS[now.getDay()]}）${timePart(now)}です。` },
+  ];
+  return ctx.concat(hist);
+}
+
+// --- 現在日時の質問への直接回答 ---
+function tryDateTimeAnswer(text) {
+  let t = text.trim().replace(/[？?。！!]+$/, '');
+  for (let i = 0; i < 3; i++) {
+    const next = t.replace(/(ですか|を教えてください|を教えて|教えて|知りたい|だっけ|かな|でしょう|は)$/, '');
+    if (next === t) break;
+    t = next;
+  }
+  const now = new Date();
+  const date = datePart(now), wd = WEEKDAYS[now.getDay()], time = timePart(now);
+  if (/^(今|いま|現在)(の)?(日時|時刻|時間)$/.test(t)) return `今は${date}（${wd}）${time}です。`;
+  if (/^(今|いま|現在)(は)?(何時|なんじ)(何分|なんぷん)?$/.test(t)) return `今は${time}です。`;
+  if (/^(今日|きょう)(は)?(何月何日|何日|なんにち)$/.test(t) || /^(今日|きょう)(の)?日付$/.test(t) || /^(今|いま)(の)?日付$/.test(t)) return `今日は${date}です。`;
+  if (/^(今日|きょう)(は)?(何曜日|なんようび)$/.test(t)) return `今日は${wd}です。`;
+  return null;
+}
+
+// --- 計算の直接回答 ---
+// 浮動小数点の誤差（0.1+0.2=0.30000000000000004 等）を見せない整形
+function fmtNum(n) {
+  if (typeof n !== 'number' || !isFinite(n)) return null;
+  if (Number.isInteger(n) && Math.abs(n) < 1e15) return String(n);
+  const r = Math.round(n * 1e10) / 1e10;
+  if (Number.isInteger(r) && Math.abs(r) < 1e15) return String(r);
+  return r.toFixed(10).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function kanjiToNum(s) {
+  const d = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '零': 0, '〇': 0 };
+  const u = { '十': 10, '百': 100, '千': 1000 };
+  if (!/^[一二三四五六七八九十百千零〇]+$/.test(s)) return null;
+  if (!/[十百千]/.test(s)) { let v = 0; for (const ch of s) v = v * 10 + d[ch]; return v; }
+  let total = 0, cur = 0;
+  for (const ch of s) {
+    if (u[ch]) { total += (cur || 1) * u[ch]; cur = 0; }
+    else if (d[ch] > 0) cur = d[ch];
+    else cur = 0;
+  }
+  return total + cur;
+}
+
+function parseNumToken(s) {
+  if (/^\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+  return kanjiToNum(s);
+}
+
+const NUM_RE = '(\\d+(?:\\.\\d+)?|[一二三四五六七八九十百千零〇]+)';
+
+function stripQuestionSuffix(t) {
+  let s = t;
+  for (let i = 0; i < 4; i++) {
+    const next = s.replace(/(の答えは|の答え|はいくつですか|はいくつ|を計算して|を教えて|ですか|でしょう|かな|だっけ|は|＝|=|\?|？|。)+$/, '');
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
+function normalizeCalcText(text) {
+  return text.trim()
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/．/g, '.').replace(/，/g, '')
+    .replace(/＋/g, '+').replace(/[－−]/g, '-')
+    .replace(/[×✕✖＊]/g, '*').replace(/[÷／]/g, '/')
+    .replace(/（/g, '(').replace(/）/g, ')')
+    .replace(/[\s　]+/g, '');
+}
+
+function calcResultText(echo, a, op, b) {
+  if (op === '/' && b === 0) return '0で割ることはできません。';
+  let v;
+  if (op === '+') v = a + b; else if (op === '-') v = a - b; else if (op === '*') v = a * b; else v = a / b;
+  if (op === '/' && Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b > 0 && a % b !== 0) {
+    return `${echo}は${Math.floor(a / b)}余り${a % b}です（小数では約${fmtNum(v)}です）。`;
+  }
+  const s = fmtNum(v);
+  if (s === null) return null;
+  return `${echo}は${s}です。`;
+}
+
+// 記号式を安全に解釈する再帰下降パーサ（eval は使わない）。式として解釈できない場合は null。
+function evalSymbolicExpr(src) {
+  if (!/^[\d+\-*/().]+$/.test(src)) return null;
+  let pos = 0, ops = 0, zeroDiv = false;
+  function parseExpr() {
+    let v = parseTerm();
+    while (src[pos] === '+' || src[pos] === '-') { const op = src[pos++]; const rhs = parseTerm(); v = op === '+' ? v + rhs : v - rhs; ops++; }
+    return v;
+  }
+  function parseTerm() {
+    let v = parseFactor();
+    while (src[pos] === '*' || src[pos] === '/') {
+      const op = src[pos++]; const rhs = parseFactor();
+      if (op === '*') v = v * rhs; else { if (rhs === 0) zeroDiv = true; v = v / rhs; }
+      ops++;
+    }
+    return v;
+  }
+  function parseFactor() {
+    if (src[pos] === '(') { pos++; const v = parseExpr(); if (src[pos] !== ')') throw new Error('paren'); pos++; return v; }
+    if (src[pos] === '-') { pos++; return -parseFactor(); }
+    if (src[pos] === '+') { pos++; return parseFactor(); }
+    const m = src.slice(pos).match(/^\d+(?:\.\d+)?|^\.\d+/);
+    if (!m) throw new Error('num');
+    pos += m[0].length;
+    return parseFloat(m[0]);
+  }
+  try {
+    const v = parseExpr();
+    if (pos !== src.length || ops === 0) return null;
+    return { value: v, zeroDiv };
+  } catch (e) { return null; }
+}
+
+function tryCalcAnswer(text) {
+  const norm = normalizeCalcText(text);
+  const core = stripQuestionSuffix(norm);
+  if (!core) return null;
+  // 日付（2026-12-21）や電話番号のような数字列は計算として扱わない
+  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(core) || /^\d{2,4}-\d{2,4}-\d{4}$/.test(core)) return null;
+  const echo = stripQuestionSuffix(text.trim());
+  const jpOps = [
+    { re: new RegExp('^' + NUM_RE + '(?:たす|足す)' + NUM_RE + '$'), op: '+' },
+    { re: new RegExp('^' + NUM_RE + '(?:ひく|引く)' + NUM_RE + '$'), op: '-' },
+    { re: new RegExp('^' + NUM_RE + '(?:かける|掛ける)' + NUM_RE + '$'), op: '*' },
+    { re: new RegExp('^' + NUM_RE + '(?:わる|割る)' + NUM_RE + '$'), op: '/' },
+    { re: new RegExp('^' + NUM_RE + 'に' + NUM_RE + 'を(?:足す|たす)(?:と)?$'), op: '+' },
+    { re: new RegExp('^' + NUM_RE + 'から' + NUM_RE + 'を(?:引く|ひく)(?:と)?$'), op: '-' },
+    { re: new RegExp('^' + NUM_RE + 'に' + NUM_RE + 'を(?:掛ける|かける)(?:と)?$'), op: '*' },
+    { re: new RegExp('^' + NUM_RE + 'を' + NUM_RE + 'で(?:割る|わる)(?:と)?$'), op: '/' },
+  ];
+  for (const p of jpOps) {
+    const m = core.match(p.re);
+    if (!m) continue;
+    let a = parseNumToken(m[1]), b = parseNumToken(m[2]);
+    if (a === null || b === null) continue;
+    if (p.swap) { const tmp = a; a = b; b = tmp; }
+    const r = calcResultText(echo, a, p.op, b);
+    if (r) return r;
+  }
+  const m2 = core.match(new RegExp('^' + NUM_RE + 'と' + NUM_RE + 'の(和|差|積|商)$'));
+  if (m2) {
+    const a = parseNumToken(m2[1]), b = parseNumToken(m2[2]);
+    if (a !== null && b !== null) {
+      const op = { '和': '+', '差': '-', '積': '*', '商': '/' }[m2[3]];
+      const r = calcResultText(echo, a, op, b);
+      if (r) return r;
+    }
+  }
+  const parsed = evalSymbolicExpr(core);
+  if (parsed) {
+    if (parsed.zeroDiv) return '0で割ることはできません。';
+    const disp = core.replace(/\*/g, '×').replace(/\//g, '÷');
+    const dm = core.match(/^(\d+)\/(\d+)$/);
+    if (dm) {
+      const a = +dm[1], b = +dm[2];
+      if (b !== 0 && a % b !== 0) {
+        return `${disp}は${Math.floor(a / b)}余り${a % b}です（小数では約${fmtNum(a / b)}です）。`;
+      }
+    }
+    const v = fmtNum(parsed.value);
+    if (v === null) return null;
+    return `${disp}は${v}です。`;
+  }
+  return null;
+}
+
+function tryDirectAnswer(text) {
+  const dt = tryDateTimeAnswer(text);
+  if (dt) return { text: dt, meta: '現在日時（端末の時計で確認）' };
+  const calc = tryCalcAnswer(text);
+  if (calc) return { text: calc, meta: '計算（サイト側で正確に計算）' };
+  return null;
+}
+
 let preparing = false;
 async function doSend() {
   if (generating || preparing) return;
   const text = inp.value.trim(); if (!text) return;
+  if (tryDirectAnswer(text)) {
+    // 計算・現在日時はモデルの準備を待たずにそのまま答える
+    inp.value = ''; autoResize(); updateCharCount();
+    await doSendText(text);
+    return;
+  }
   if (!workerReady) {
     // モデル未準備で送信されたら、自動で準備を始めて、完了後にそのまま送信する
     if (started && !startPromise) return; // エンジン再起動中（送信ボタン無効化中だが Enter 経由の念のため）
@@ -1491,6 +1691,15 @@ async function doSendText(text) {
   }
   conv.updatedAt = Date.now();
   renderConvList(); renderMessages(); scheduleSaveConversations();
+  const direct = tryDirectAnswer(text);
+  if (direct) {
+    // 計算・現在日時は全モード共通でサイト側が正確に答える（モデル生成は行わない）
+    conv.messages.push({ role: 'assistant', text: direct.text, meta: direct.meta });
+    conv.updatedAt = Date.now();
+    renderMessages(); renderConvList(); scheduleSaveConversations();
+    inp.focus();
+    return;
+  }
   if (settings.deep) { await doDeepSend(conv, text); return; }
   if (settings.think) { await doThinkSend(conv, text); return; }
   const wrap = tempWrap({ role: 'assistant', text: '考え中…' });
