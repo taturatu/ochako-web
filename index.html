@@ -252,6 +252,9 @@
   .ig-status { margin:14px 0 6px; font-size:13px; min-height:1.4em; }
   .ig-bar { height:8px; border-radius:99px; background:var(--surface-2); overflow:hidden; margin-bottom:16px; }
   .ig-bar > div { height:100%; width:0%; background:var(--accent,#b07d4f); transition:width .2s; }
+  .ig-numrow { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--text-2,#6b675f); }
+  .ig-numrow input { width:90px; padding:7px 10px; font-size:13px; font-family:inherit; border:1px solid var(--border-strong); border-radius:10px; background:var(--surface); color:var(--text); }
+  .ig-warn { font-size:12px; color:#c0392b; margin:6px 0 0; }
   #igCanvas { width:min(320px,82vw); height:auto; aspect-ratio:1; image-rendering:pixelated; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); display:block; margin:6px 0 12px; }
 </style>
 </head>
@@ -458,7 +461,17 @@
           <button data-steps="15">15（速い）</button>
           <button data-steps="25" class="active">25（標準）</button>
           <button data-steps="40">40（じっくり）</button>
+          <button data-steps="100">100</button>
+          <button data-steps="140">140</button>
+          <button data-steps="160">160</button>
+          <button data-steps="200">200</button>
         </div>
+        <div class="ig-numrow">
+          <label for="igStepsNum">数字で指定</label>
+          <input type="number" id="igStepsNum" min="1" max="1000" step="1" value="25">
+          <span>ステップ（1〜1000）</span>
+        </div>
+        <p class="ig-warn hidden" id="igStepWarn"></p>
         <p class="ig-note" id="igEta">目安：25ステップで約20秒〜1分ほどかかります（端末の速さで変わります）。</p>
         <button class="btn btn-primary" id="igGo">生成する</button>
         <div class="ig-status" id="igStatus"></div>
@@ -1574,16 +1587,42 @@ syncUserUI();
     const cat = CATS.find((c) => c.id === state.phase);
     chipRow($ig("igClasses"), cat.classes, state.cls, (i) => { state.cls = i; renderClasses(); });
   }
+  // ステップ数：プリセットのボタンと数値入力の両方から設定する。
+  // 範囲は 1〜1000（DDIM の元スケジュールが 1000 段のため、それ以上は増えない）。
+  // 時間目安は実測ベースの換算（VM内 WASM 実測：25段≒21秒・100段≒80秒・140段≒144秒・160段≒190秒・200段≒226秒、
+  // 速い端末〜遅い端末の幅を持たせて 1段あたり約0.7〜2.4秒で計算）。
+  const STEP_MIN = 1, STEP_MAX = 1000;
+  function fmtDur(s) {
+    if (s < 60) return Math.max(10, Math.round(s / 10) * 10) + "秒";
+    const r = Math.round((s / 60) * 2) / 2;
+    if (r % 1 === 0.5) return Math.floor(r) + "分半";
+    return r + "分";
+  }
+  function etaText(n) {
+    return "目安：" + n + "ステップで約" + fmtDur(n * 0.7) + "〜" + fmtDur(n * 2.4) + "ほどかかります（端末の速さで変わります）。";
+  }
+  function setSteps(n, fromInput) {
+    let warn = "";
+    if (!Number.isFinite(n)) n = state.steps;
+    if (n < STEP_MIN) { warn = "ステップ数は最小で " + STEP_MIN + " なので、" + STEP_MIN + " に丸めました。"; n = STEP_MIN; }
+    if (n > STEP_MAX) { warn = "ステップ数は最大で " + STEP_MAX + " なので、" + STEP_MAX + " に丸めました。"; n = STEP_MAX; }
+    state.steps = n;
+    $ig("igSteps").querySelectorAll("button").forEach((x) => x.classList.toggle("active", parseInt(x.dataset.steps, 10) === n));
+    if (!fromInput) $ig("igStepsNum").value = n;
+    const w = $ig("igStepWarn");
+    if (warn) { w.textContent = warn; w.classList.remove("hidden"); }
+    else w.classList.add("hidden");
+    $ig("igEta").textContent = etaText(n);
+  }
   $ig("igSteps").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-steps]");
     if (!b) return;
-    state.steps = parseInt(b.dataset.steps, 10);
-    $ig("igSteps").querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
-    $ig("igEta").textContent = state.steps === 15
-      ? "目安：15ステップで約10〜40秒ほどかかります（端末の速さで変わります）。"
-      : state.steps === 40
-        ? "目安：40ステップで約30秒〜1分半ほどかかります（端末の速さで変わります）。"
-        : "目安：25ステップで約20秒〜1分ほどかかります（端末の速さで変わります）。";
+    setSteps(parseInt(b.dataset.steps, 10), false);
+  });
+  $ig("igStepsNum").addEventListener("change", () => {
+    const v = parseInt($ig("igStepsNum").value, 10);
+    setSteps(Number.isFinite(v) ? v : state.steps, true);
+    $ig("igStepsNum").value = state.steps;
   });
 
   function openPanel() {

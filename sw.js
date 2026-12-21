@@ -21,7 +21,8 @@
 // v13（2026-11-24）：モデルを v5（step 279,680）へ差し替え。ヘッダ表記と軽量版のサイズ定数（従来値が実ファイルと不一致で軽量版が読み込みエラーになっていた）を実ファイルに合わせて修正した版を届けるための版上げ。
 // v15（2026-12-21）：画像生成（自作DDPM・imgworker.js）を追加。imgworker.js を殻リソースに加え、
 // COEP ヘッダ付きで配信されるようにする（crossOriginIsolated なページではヘッダなしの Worker は起動できないため）。
-const SHELL_CACHE = "ochako-shell-v15";
+// v16（2026-12-21）：画像生成のステップ数に 100／140／160／200 のプリセットと数値入力（1〜1000）を追加した版を届けるための版上げ。
+const SHELL_CACHE = "ochako-shell-v16";
 const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg"];
 const CDN_URLS = [
   "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js",
