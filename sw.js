@@ -31,7 +31,8 @@
 // v26（2026-12-21）：画像生成に解像度「きれい（128×128）」を追加した版を届けるための版上げ（従来29種類のみ対応・時間は約2倍、imgworker.js が res でモデルを切り替え）。
 // v27（2026-12-21）：画像生成の種類を 29→43 へ拡張した版を届けるための版上げ（どうぶつ+6: ぞう／パンダ／とら／ペンギン／きりん／らいおん、くだもの+4: もも／さくらんぼ／パイナップル／メロン、のりもの+4: バス／トラック／ロケット／ヘリコプター。言葉指定の辞書にも追加）。
 // v28（2026-12-21）：画像生成の種類を 43→52 へ拡張した版を届けるための版上げ（ふうけい+3: 雪景色／砂漠／街、たべもの・キャラ+6: ハンバーガー／すし／パン／ドーナツ／おばけ／サンタ。言葉指定の辞書にも追加）。
-const SHELL_CACHE = "ochako-shell-v28";
+// v29（2026-12-21）：どうぶつを 11→26種へ全面拡張した版を届けるための版上げ（+15: くま／しか／きつね／たぬき／さる／ぶた／うし／うま／ひつじ／やぎ／にわとり／あひる／かえる／かめ／ちょう。全67種類。言葉指定の辞書にも追加）。
+const SHELL_CACHE = "ochako-shell-v29";
 const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg",
   "./icons/lock.svg", "./icons/chip.svg", "./icons/bolt.svg", "./icons/offline.svg", "./icons/sliders.svg", "./icons/chat.svg",
   "./icons/image.svg", "./icons/search.svg", "./icons/gear.svg", "./icons/user.svg", "./icons/home.svg", "./icons/logout.svg",
