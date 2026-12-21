@@ -504,6 +504,7 @@
         <div class="ig-chips" id="igClasses"></div>
         <h3>ステップ数（多いほど丁寧・遅い）</h3>
         <div class="ig-chips" id="igSteps">
+          <button data-steps="3">3（超高速）</button>
           <button data-steps="15">15（速い）</button>
           <button data-steps="25" class="active">25（標準）</button>
           <button data-steps="40">40（じっくり）</button>
@@ -2249,7 +2250,8 @@ syncUserUI();
   // 速い端末〜遅い端末の幅を持たせて 1段あたり約0.7〜2.4秒で計算）。
   const STEP_MIN = 1, STEP_MAX = 1000;
   function fmtDur(s) {
-    if (s < 60) return Math.max(10, Math.round(s / 10) * 10) + "秒";
+    if (s < 10) return Math.max(1, Math.round(s)) + "秒";
+    if (s < 60) return Math.round(s / 10) * 10 + "秒";
     const r = Math.round((s / 60) * 2) / 2;
     if (r % 1 === 0.5) return Math.floor(r) + "分半";
     return r + "分";

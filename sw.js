@@ -27,7 +27,7 @@
 // v19（2026-12-21）：計算と現在日時をサイト側で正確に処理する版を届けるための版上げ（計算は記号式・日本語式ともコードで計算し、日時の質問には端末の現在日時で回答。あわせて生成時の文脈へ現在日時を渡す）。
 // v21（2026-12-21）：計算判定の前処理を強化し、読点・句点・桁区切りカンマ等の揺れ（例「83258たす、3121」）を取りこぼさない版を届けるための版上げ。
 // v22（2026-12-21）：画像生成に「言葉で指定」を追加した版を届けるための版上げ（29クラスの言い換え辞書でもの特定、色・大きさは生成後処理で反映、拾えた条件を表示）。
-const SHELL_CACHE = "ochako-shell-v22";
+const SHELL_CACHE = "ochako-shell-v23";
 const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg",
   "./icons/lock.svg", "./icons/chip.svg", "./icons/bolt.svg", "./icons/offline.svg", "./icons/sliders.svg", "./icons/chat.svg",
   "./icons/image.svg", "./icons/search.svg", "./icons/gear.svg", "./icons/user.svg", "./icons/home.svg", "./icons/logout.svg",
