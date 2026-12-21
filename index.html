@@ -1637,9 +1637,9 @@ function tryCalcAnswer(text) {
 
 function tryDirectAnswer(text) {
   const dt = tryDateTimeAnswer(text);
-  if (dt) return { text: dt, meta: '現在日時（端末の時計で確認）' };
+  if (dt) return { text: dt };
   const calc = tryCalcAnswer(text);
-  if (calc) return { text: calc, meta: '計算（サイト側で正確に計算）' };
+  if (calc) return { text: calc };
   return null;
 }
 
