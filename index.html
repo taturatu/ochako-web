@@ -862,6 +862,8 @@ async function enterApp() {
   syncUserUI();
   await loadConversations();
   if (started) { setupEl.style.display = 'none'; }
+  // モデル未準備でも送信ボタンを押せるようにする（押すと自動で準備が始まる）
+  if (!generating) sendBtn.disabled = false;
   renderMessages();
 }
 async function doLogout() {
@@ -1212,30 +1214,53 @@ delBtn.onclick = async () => {
   refreshCacheUI();
 };
 
-startBtn.onclick = async () => {
-  if (started) return; started = true; startBtn.disabled = true;
+// モデル準備の本体。「読み込み開始」ボタンと、未準備時の送信（自動準備）の両方から使う。
+// 進行中の準備があれば同じ Promise を返し、二重に起動しない。
+let startPromise = null;
+async function ensureModelReady() {
+  if (workerReady) return;
+  if (startPromise) return startPromise;
+  if (started) {
+    // エンジン再起動中など、別の経路で準備が進行中。その完了を待つ。
+    await new Promise((resolve, reject) => {
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        if (workerReady) { clearInterval(iv); resolve(); }
+        else if (Date.now() - t0 > 180000) { clearInterval(iv); reject(new Error('エンジン準備タイムアウト')); }
+      }, 300);
+    });
+    return;
+  }
+  started = true; startBtn.disabled = true;
   loadMode = document.querySelector('input[name="mode"]:checked').value;
   settings.model = document.querySelector('input[name="model"]:checked').value;
   saveSettings();
   startTips();
-  try {
-    const v = await (await fetch(VOCAB_URL)).json();
-    itos = v.itos;
-    await startWorker();
-    stopTips();
-    setupEl.style.display = "none";
-    const epTxt = readyInfo && readyInfo.ep === 'webgpu' ? 'WebGPU' : 'CPU';
-    const kvTxt = readyInfo && readyInfo.kv ? '高速モード' : '通常モード';
-    syncReadySub(`準備できました（${epTxt}・${kvTxt}${settings.lowmem ? '・低メモリモード' : ''}）`);
-    statusEl.textContent = '準備できました。話しかけてみてください。';
-    sendBtn.disabled = false; inp.focus();
-    renderMessages();
-  } catch (e) {
-    stopTips();
-    setupStatusEl.textContent = '読み込みに失敗しました: ' + e.message + (settings.model === 'light' ? '（軽量モデルがまだ公開されていない場合は、標準モデルを選んでください）' : '');
-    started = false; startBtn.disabled = false;
-  }
-};
+  startPromise = (async () => {
+    try {
+      const v = await (await fetch(VOCAB_URL)).json();
+      itos = v.itos;
+      await startWorker();
+      stopTips();
+      setupEl.style.display = "none";
+      const epTxt = readyInfo && readyInfo.ep === 'webgpu' ? 'WebGPU' : 'CPU';
+      const kvTxt = readyInfo && readyInfo.kv ? '高速モード' : '通常モード';
+      syncReadySub(`準備できました（${epTxt}・${kvTxt}${settings.lowmem ? '・低メモリモード' : ''}）`);
+      statusEl.textContent = '準備できました。話しかけてみてください。';
+      sendBtn.disabled = false; inp.focus();
+      renderMessages();
+    } catch (e) {
+      stopTips();
+      setupStatusEl.textContent = '読み込みに失敗しました: ' + e.message + (settings.model === 'light' ? '（軽量モデルがまだ公開されていない場合は、標準モデルを選んでください）' : '');
+      started = false; startBtn.disabled = false;
+      throw e;
+    } finally {
+      startPromise = null;
+    }
+  })();
+  return startPromise;
+}
+startBtn.onclick = () => { ensureModelReady().catch(() => {}); };
 
 // ===== モデル更新の検知 =====
 let remoteModel = null;
@@ -1364,7 +1389,7 @@ $('set-share').onclick = async () => {
   catch (e) { prompt('このURLをコピーしてください', url); }
 };
 $('set-restart').onclick = async () => {
-  if (generating || !started) return;
+  if (generating || preparing || startPromise || !started) return;
   $('settingsModal').classList.remove('open');
   sendBtn.disabled = true; statusEl.textContent = 'エンジンを再起動しています…';
   try { await startWorker(); statusEl.textContent = '準備できました。話しかけてみてください。'; syncReadySub('準備できました'); }
@@ -1424,9 +1449,40 @@ function tempWrap(msg) {
 }
 function bubbleOf(wrap) { return wrap.querySelector('.msg'); }
 
+let preparing = false;
 async function doSend() {
-  const text = inp.value.trim(); if (!text || !worker || !workerReady || generating) return;
-  inp.value = ''; autoResize(); updateCharCount();
+  if (generating || preparing) return;
+  const text = inp.value.trim(); if (!text) return;
+  if (!workerReady) {
+    // モデル未準備で送信されたら、自動で準備を始めて、完了後にそのまま送信する
+    if (started && !startPromise) return; // エンジン再起動中（送信ボタン無効化中だが Enter 経由の念のため）
+    inp.value = ''; autoResize(); updateCharCount();
+    preparing = true;
+    sendBtn.disabled = true; sendBtn.textContent = '準備中';
+    statusEl.textContent = 'モデルを準備しています…';
+    // 準備の進捗（ダウンロード率など）を入力欄下のステータスにも映す
+    const mirror = setInterval(() => { if (setupStatusEl.textContent) statusEl.textContent = setupStatusEl.textContent; }, 300);
+    try {
+      await ensureModelReady();
+    } catch (e) {
+      clearInterval(mirror);
+      preparing = false;
+      sendBtn.disabled = false; sendBtn.textContent = '送信'; sendBtn.classList.remove('stop');
+      statusEl.textContent = 'モデルの準備に失敗しました: ' + e.message;
+      inp.value = text; autoResize(); updateCharCount(); inp.focus();
+      return;
+    }
+    clearInterval(mirror);
+    preparing = false;
+    sendBtn.disabled = false; sendBtn.textContent = '送信'; sendBtn.classList.remove('stop');
+    statusEl.textContent = '';
+  } else {
+    inp.value = ''; autoResize(); updateCharCount();
+  }
+  await doSendText(text);
+}
+
+async function doSendText(text) {
   const conv = ensureConversation();
   const userMsg = { role: 'user', text };
   conv.messages.push(userMsg);
