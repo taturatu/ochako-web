@@ -520,6 +520,12 @@
         </div>
         <p class="ig-warn hidden" id="igStepWarn"></p>
         <p class="ig-note" id="igEta">目安：25ステップで約20秒〜1分ほどかかります（端末の速さで変わります）。</p>
+        <h3>解像度</h3>
+        <div class="ig-chips" id="igRes">
+          <button data-res="64" class="active">ふつう（64×64）</button>
+          <button data-res="128">きれい（128×128）</button>
+        </div>
+        <p class="ig-note">きれいは細かく描けますが、時間が約2倍かかります。128×128に対応しているのは従来の29種類のみで、それ以外を選ぶと ふつう（64×64）で生成します。</p>
         <button class="btn btn-primary" id="igGo">生成する</button>
         <div class="ig-status" id="igStatus"></div>
         <div class="ig-bar"><div id="igProg"></div></div>
@@ -2147,19 +2153,21 @@ syncUserUI();
 (function () {
   const IMG_ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/";
   const CATS = [
-    { id: "scene", label: "ふうけい", classes: ["昼の空", "夕焼け", "夜空", "虹", "家と果物かご", "山と川", "海と島", "お城"] },
-    { id: "fruit", label: "くだもの", classes: ["りんご", "バナナ", "みかん", "ぶどう", "いちご", "すいか"] },
-    { id: "animal", label: "どうぶつ", classes: ["ねこ", "いぬ", "とり", "さかな", "うさぎ"] },
-    { id: "vehicle", label: "のりもの", classes: ["くるま", "でんしゃ", "ひこうき", "ふね", "じてんしゃ"] },
-    { id: "foodchar", label: "たべもの・キャラ", classes: ["ケーキ", "おにぎり", "アイスクリーム", "雪だるま", "ロボット"] },
+    { id: "scene", label: "ふうけい", classes: ["昼の空", "夕焼け", "夜空", "虹", "家と果物かご", "山と川", "海と島", "お城", "雪景色", "砂漠", "街"] },
+    { id: "fruit", label: "くだもの", classes: ["りんご", "バナナ", "みかん", "ぶどう", "いちご", "すいか", "もも", "さくらんぼ", "パイナップル", "メロン"] },
+    { id: "animal", label: "どうぶつ", classes: ["ねこ", "いぬ", "とり", "さかな", "うさぎ", "ぞう", "パンダ", "とら", "ペンギン", "きりん", "らいおん"] },
+    { id: "vehicle", label: "のりもの", classes: ["くるま", "でんしゃ", "ひこうき", "ふね", "じてんしゃ", "バス", "トラック", "ロケット", "ヘリコプター"] },
+    { id: "foodchar", label: "たべもの・キャラ", classes: ["ケーキ", "おにぎり", "アイスクリーム", "雪だるま", "ロボット", "ハンバーガー", "すし", "パン", "ドーナツ", "おばけ", "サンタ"] },
   ];
   const $ig = (id) => document.getElementById(id);
-  const state = { phase: "scene", cls: 0, steps: 25, busy: false, color: null, size: null, parsedRaw: null };
+  const state = { phase: "scene", cls: 0, steps: 25, busy: false, color: null, size: null, parsedRaw: null, res: 64 };
+  // 128x128 モデルがあるのは従来クラスのみ（カテゴリごとの従来クラス数）。これ以降の追加クラスは 64x64 のみ。
+  const IMG128_MAX = { scene: 8, fruit: 6, animal: 5, vehicle: 5, foodchar: 5 };
   let worker = null;
-  let lastRaw = null; // 生成直後の 64x64 ImageData（色・大きさの後処理前の原本）
+  let lastRaw = null; // 生成直後の原本 { data: Uint8ClampedArray(RGBA), size: 一辺px }（色・大きさの後処理前）
 
   /* ---- 言葉で指定：辞書・解析・後処理 ----
-   * もの：29クラスの名前とその言い換えを文章から拾い、クラスを特定する。
+   * もの：52クラスの名前とその言い換えを文章から拾い、クラスを特定する。
    * 色・大きさ：モデルに条件入力がないため、生成後の画像へ後処理で寄せる。
    *   色＝背景（最頻色）以外の部分の色相を目標色へ寄せる／大きさ＝被写体の
    *   囲み範囲を拡大・縮小する。拾えた条件と拾えなかった条件は画面に表示する。 */
@@ -2172,27 +2180,50 @@ syncUserUI();
     "山と川": ["山と川", "やま", "山", "川", "かわ"],
     "海と島": ["海と島", "海", "うみ", "島", "しま"],
     "お城": ["お城", "城", "しろ", "キャッスル", "きゃっする"],
+    "雪景色": ["雪景色", "ゆきげしき", "雪", "ゆき", "雪山"],
+    "砂漠": ["砂漠", "さばく", "デザート砂漠"],
+    "街": ["街", "まち", "町", "ビル", "びる", "都会", "とかい"],
     "りんご": ["りんご", "リンゴ", "林檎", "アップル", "あっぷる"],
     "バナナ": ["バナナ", "ばなな"],
     "みかん": ["みかん", "ミカン", "蜜柑", "オレンジ", "おれんじ"],
     "ぶどう": ["ぶどう", "ブドウ", "葡萄", "グレープ", "ぐれーぷ"],
     "いちご": ["いちご", "イチゴ", "苺", "ストロベリー", "すとろべりー"],
     "すいか": ["すいか", "スイカ", "西瓜", "ウォーターメロン"],
+    "もも": ["もも", "モモ", "桃", "ピーチ", "ぴーち"],
+    "さくらんぼ": ["さくらんぼ", "サクランボ", "桜桃", "チェリー", "ちぇりー"],
+    "パイナップル": ["パイナップル", "ぱいなっぷる", "パイン", "ぱいん"],
+    "メロン": ["メロン", "めろん"],
     "ねこ": ["ねこ", "ネコ", "猫", "キャット", "きゃっと"],
     "いぬ": ["いぬ", "イヌ", "犬", "ドッグ", "どっぐ"],
     "とり": ["とり", "トリ", "鳥", "バード", "ばーど"],
     "さかな": ["さかな", "サカナ", "魚", "フィッシュ", "ふぃっしゅ"],
     "うさぎ": ["うさぎ", "ウサギ", "兎", "ラビット", "らびっと"],
+    "ぞう": ["ぞう", "ゾウ", "象", "エレファント", "えれふぁんと"],
+    "パンダ": ["パンダ", "ぱんだ"],
+    "とら": ["とら", "トラ", "虎", "タイガー", "たいがー"],
+    "ペンギン": ["ペンギン", "ぺんぎん"],
+    "きりん": ["きりん", "キリン", "麒麟", "ジラフ", "じらふ"],
+    "らいおん": ["らいおん", "ライオン", "獅子", "しし"],
     "くるま": ["くるま", "クルマ", "車", "自動車", "じどうしゃ", "カー", "かー"],
     "でんしゃ": ["でんしゃ", "デンシャ", "電車", "列車", "れっしゃ", "トレイン", "とれいん"],
     "ひこうき": ["ひこうき", "ヒコウキ", "飛行機"],
     "ふね": ["ふね", "フネ", "船", "ボート", "ぼーと"],
     "じてんしゃ": ["じてんしゃ", "ジテンシャ", "自転車", "チャリ", "ちゃり"],
+    "バス": ["バス", "ばす"],
+    "トラック": ["トラック", "とらっく"],
+    "ロケット": ["ロケット", "ろけっと", "宇宙船", "うちゅうせん"],
+    "ヘリコプター": ["ヘリコプター", "へりこぷたー", "ヘリ", "へり"],
     "ケーキ": ["ケーキ", "けーき"],
     "おにぎり": ["おにぎり", "オニギリ", "おむすび"],
     "アイスクリーム": ["アイスクリーム", "あいすくりーむ", "アイス", "あいす"],
     "雪だるま": ["雪だるま", "ゆきだるま", "雪達磨", "スノーマン", "すのーまん"],
     "ロボット": ["ロボット", "ろぼっと"],
+    "ハンバーガー": ["ハンバーガー", "はんばーがー", "バーガー", "ばーがー"],
+    "すし": ["すし", "スシ", "寿司", "鮨"],
+    "パン": ["パン", "ぱん", "食パン", "しょくぱん", "トースト", "とーすと"],
+    "ドーナツ": ["ドーナツ", "どーなつ", "ドーナッツ"],
+    "おばけ": ["おばけ", "オバケ", "お化け", "ゴースト", "ごーすと", "ゆうれい", "幽霊"],
+    "サンタ": ["サンタ", "さんた", "サンタクロース", "サンタさん"],
   };
   // 色：hue は度数。special は "white" | "black" | "gray" | "gold" | "silver"。
   const COLOR_WORDS = [
@@ -2269,7 +2300,7 @@ syncUserUI();
     if (p.size) { state.size = p.size.size; parts.push("大きさ：" + p.size.label); }
     else { state.size = null; parts.push("大きさ：指定なし"); }
     if (!p.cls && !p.color && !p.size) {
-      $ig("igParsed").textContent = "言葉から条件が読み取れませんでした。対応している「もの」は上の29種類、色は 赤・青・緑・黄色・紫・ピンク・水色・オレンジ・茶色・白・黒・グレー・金色・銀色、大きさは 大きい・小さい です。";
+      $ig("igParsed").textContent = "言葉から条件が読み取れませんでした。対応している「もの」は上の52種類、色は 赤・青・緑・黄色・紫・ピンク・水色・オレンジ・茶色・白・黒・グレー・金色・銀色、大きさは 大きい・小さい です。";
     } else {
       $ig("igParsed").textContent = "言葉から決めた条件 → " + parts.join(" ／ ");
     }
@@ -2340,35 +2371,108 @@ syncUserUI();
     }
     return img;
   }
-  function renderResult() {
-    if (!lastRaw) return;
-    const tmp = document.createElement("canvas");
-    tmp.width = 64; tmp.height = 64;
-    const tctx = tmp.getContext("2d");
-    const img = new ImageData(new Uint8ClampedArray(lastRaw.data), 64, 64);
-    if (state.color) applyColorPost(img, state.color);
-    tctx.putImageData(img, 0, 0);
-    const ctx = $ig("igCanvas").getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    if (state.size) {
-      const d = img.data, bg = dominantColor(d);
-      let x0 = 64, y0 = 64, x1 = -1, y1 = -1;
-      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-        if (!isBg(d, (y * 64 + x) * 4, bg)) {
-          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        }
-      }
-      ctx.fillStyle = "rgb(" + bg[0] + "," + bg[1] + "," + bg[2] + ")";
-      ctx.fillRect(0, 0, 64, 64);
-      if (x1 >= 0) {
-        const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-        const frac = state.size === "big" ? 0.94 : 0.46;
-        const sc = (frac * 64) / Math.max(bw, bh);
-        const dw = bw * sc, dh = bh * sc;
-        ctx.drawImage(tmp, x0, y0, bw, bh, (64 - dw) / 2, (64 - dh) / 2, dw, dh);
-        return;
+  /* ---- 大きさの後処理 ----
+   * 被写体bboxが画面いっぱいでない単品画像は、bbox基準で目標占有率まで拡縮する
+   * （大きく＝占有率0.97・上限3.2倍／小さく＝占有率0.36）。
+   * 風景など bbox がほぼ全画面になる画像は、大きく＝被写体中心の中心ズーム（約1.52倍）、
+   * 小さく＝全体0.62倍＋周囲は縁の色を延長して埋める、に切り替える。
+   * 旧方式は風景で被写体範囲が全画面になり倍率がほぼ1で効かなかったため、この方式に変えた。
+   * どちらの経路でも必ず見た目が変わる倍率になる。 */
+  function sampleBilinearPx(d, sx, sy, W, H) {
+    sx = Math.min(Math.max(sx, 0), W - 1); sy = Math.min(Math.max(sy, 0), H - 1);
+    const x0 = Math.floor(sx), y0 = Math.floor(sy);
+    const x1 = Math.min(x0 + 1, W - 1), y1 = Math.min(y0 + 1, H - 1);
+    const fx = sx - x0, fy = sy - y0;
+    const out = [0, 0, 0];
+    for (let c = 0; c < 3; c++) {
+      const v00 = d[(y0 * W + x0) * 4 + c], v10 = d[(y0 * W + x1) * 4 + c];
+      const v01 = d[(y1 * W + x0) * 4 + c], v11 = d[(y1 * W + x1) * 4 + c];
+      out[c] = (v00 * (1 - fx) + v10 * fx) * (1 - fy) + (v01 * (1 - fx) + v11 * fx) * fy;
+    }
+    return out;
+  }
+  function processSizeData(rgba, size, W, H) {
+    const d = rgba;
+    const bg = dominantColor(d);
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!isBg(d, (y * W + x) * 4, bg)) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
     }
+    const out = new Uint8ClampedArray(d.length);
+    const put = (x, y, rgb) => {
+      const i = (y * W + x) * 4;
+      out[i] = rgb[0]; out[i + 1] = rgb[1]; out[i + 2] = rgb[2]; out[i + 3] = 255;
+    };
+    const fillBg = () => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(x, y, bg); };
+    const zoom = (ccx, ccy) => {
+      const side = Math.round(W * 0.65625); // 64px時=42（ズーム約1.52倍）。解像度に比例させる
+      let sx0 = Math.round(ccx - side / 2), sy0 = Math.round(ccy - side / 2);
+      sx0 = Math.min(Math.max(sx0, 0), W - side); sy0 = Math.min(Math.max(sy0, 0), H - side);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        put(x, y, sampleBilinearPx(d, sx0 + (x + 0.5) * side / W - 0.5, sy0 + (y + 0.5) * side / H - 0.5, W, H));
+      }
+    };
+    const shrink = () => {
+      const s = 0.62;
+      const dw = W * s, dh = H * s;
+      const ox = (W - dw) / 2, oy = (H - dh) / 2;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const lx = Math.min(Math.max(x, ox), ox + dw - 1);
+        const ly = Math.min(Math.max(y, oy), oy + dh - 1);
+        put(x, y, sampleBilinearPx(d, (lx - ox) / s, (ly - oy) / s, W, H));
+      }
+    };
+    if (x1 < 0) { // 被写体が検出できない場合はズーム/縮小にフォールバック
+      if (size === "big") zoom(W / 2, H / 2); else shrink();
+      return out;
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    const occ = Math.max(bw, bh) / W;
+    const sceneLike = bw >= 0.92 * W && bh >= 0.92 * H;
+    const ccx = (x0 + x1) / 2, ccy = (y0 + y1) / 2;
+    if (size === "big" && !sceneLike && occ <= 0.88) {
+      const s = Math.min(0.97 / occ, 3.2);
+      const dw = bw * s, dh = bh * s;
+      const ox = (W - dw) / 2, oy = (H - dh) / 2;
+      fillBg();
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (x >= ox && x < ox + dw && y >= oy && y < oy + dh) {
+          put(x, y, sampleBilinearPx(d, x0 + (x - ox) / s, y0 + (y - oy) / s, W, H));
+        }
+      }
+    } else if (size === "small" && !sceneLike && occ >= 0.42) {
+      const s = 0.36 / occ;
+      const dw = bw * s, dh = bh * s;
+      const ox = (W - dw) / 2, oy = (H - dh) / 2;
+      fillBg();
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (x >= ox && x < ox + dw && y >= oy && y < oy + dh) {
+          put(x, y, sampleBilinearPx(d, x0 + (x - ox) / s, y0 + (y - oy) / s, W, H));
+        }
+      }
+    } else if (size === "big") {
+      zoom(ccx, ccy);
+    } else {
+      shrink();
+    }
+    return out;
+  }
+  function renderResult() {
+    if (!lastRaw) return;
+    const S = lastRaw.size || 64;
+    const tmp = document.createElement("canvas");
+    tmp.width = S; tmp.height = S;
+    const tctx = tmp.getContext("2d");
+    const img = new ImageData(new Uint8ClampedArray(lastRaw.data), S, S);
+    if (state.color) applyColorPost(img, state.color);
+    if (state.size) img.data.set(processSizeData(img.data, state.size, S, S));
+    tctx.putImageData(img, 0, 0);
+    const cv = $ig("igCanvas");
+    if (cv.width !== S) { cv.width = S; cv.height = S; }
+    const ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(tmp, 0, 0);
   }
 
@@ -2429,6 +2533,12 @@ syncUserUI();
     setSteps(Number.isFinite(v) ? v : state.steps, true);
     $ig("igStepsNum").value = state.steps;
   });
+  $ig("igRes").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-res]");
+    if (!b) return;
+    state.res = parseInt(b.dataset.res, 10) === 128 ? 128 : 64;
+    $ig("igRes").querySelectorAll("button").forEach((x) => x.classList.toggle("active", parseInt(x.dataset.res, 10) === state.res));
+  });
 
   function openPanel() {
     $ig("imgPanel").classList.remove("hidden");
@@ -2466,7 +2576,7 @@ syncUserUI();
           if (m.stage === "load") setStatus(m.msg);
           else { setStatus("生成中… " + m.cur + " / " + m.total + " ステップ"); setProg(m.cur / m.total); }
         } else if (m.type === "done") {
-          lastRaw = new ImageData(new Uint8ClampedArray(m.rgba), 64, 64);
+          lastRaw = { data: new Uint8ClampedArray(m.rgba), size: m.size || 64 };
           renderResult();
           setProg(1);
           setStatus("できました！（" + (m.ms / 1000).toFixed(1) + "秒）");
@@ -2486,8 +2596,10 @@ syncUserUI();
         $ig("igGo").disabled = false;
       };
     }
+    const resEff = state.res === 128 && state.cls < (IMG128_MAX[state.phase] || 0) ? 128 : 64;
+    if (state.res === 128 && resEff === 64) setStatus("準備しています…（この種類は128×128未対応のため 64×64 で生成します）");
     worker.postMessage({
-      type: "generate", phase: state.phase, cls: state.cls, steps: state.steps,
+      type: "generate", phase: state.phase, cls: state.cls, steps: state.steps, res: resEff,
       seed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0,
       ortBase: IMG_ORT_BASE,
     });

@@ -1,6 +1,7 @@
 /* おちゃこAI 画像生成ワーカー
- * 完全自作のクラス条件付け DDPM (64x64) を onnxruntime-web で実行し、DDIM でサンプリングする。
- * 重みは Hugging Face からカテゴリ単位で読み込む（テキスト版 worker.js と同じ流儀）。
+ * 完全自作のクラス条件付け DDPM を onnxruntime-web で実行し、DDIM でサンプリングする。
+ * 解像度は 64x64（img_<phase>.onnx）と 128x128（img128_<phase>.onnx・従来29クラスのみ）を
+ * メッセージの res で切り替える。重みは Hugging Face からカテゴリ単位で読み込む。
  */
 'use strict';
 
@@ -65,27 +66,30 @@ async function ensureOrt(ortBase) {
   return ortP;
 }
 
-async function getSession(phase, ortBase) {
-  if (!sessions[phase]) {
-    sessions[phase] = (async () => {
+async function getSession(phase, ortBase, resPx) {
+  const key = phase + '@' + resPx;
+  if (!sessions[key]) {
+    sessions[key] = (async () => {
       await ensureOrt(ortBase);
-      self.postMessage({ type: 'progress', stage: 'load', msg: '画像モデルを読み込んでいます（約63MB・初回のみ）…' });
-      const res = await fetch(HF_BASE + 'img_' + phase + '.onnx');
+      const is128 = resPx === 128;
+      self.postMessage({ type: 'progress', stage: 'load', msg: is128 ? '画像モデル（128×128）を読み込んでいます（約53MB・初回のみ）…' : '画像モデルを読み込んでいます（約63MB・初回のみ）…' });
+      const res = await fetch(HF_BASE + (is128 ? 'img128_' : 'img_') + phase + '.onnx');
       if (!res.ok) throw new Error('画像モデルのダウンロードに失敗しました (' + res.status + ')');
       const buf = await res.arrayBuffer();
       return ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
     })();
-    sessions[phase].catch(() => { delete sessions[phase]; });
+    sessions[key].catch(() => { delete sessions[key]; });
   }
-  return sessions[phase];
+  return sessions[key];
 }
 
 self.onmessage = async (e) => {
   const m = e.data;
   if (!m || m.type !== 'generate') return;
   try {
-    const sess = await getSession(m.phase, m.ortBase);
-    const N = 3 * 64 * 64;
+    const S = m.res === 128 ? 128 : 64;
+    const sess = await getSession(m.phase, m.ortBase, S);
+    const N = 3 * S * S;
     const randn = makeRandn(m.seed >>> 0);
     let x = new Float32Array(N);
     for (let i = 0; i < N; i++) x[i] = randn();
@@ -94,7 +98,7 @@ self.onmessage = async (e) => {
     for (let i = 0; i < ts.length; i++) {
       const t = ts[i];
       const out = await sess.run({
-        x: new ort.Tensor('float32', x, [1, 3, 64, 64]),
+        x: new ort.Tensor('float32', x, [1, 3, S, S]),
         t: new ort.Tensor('int64', BigInt64Array.from([BigInt(t)]), [1]),
         y: new ort.Tensor('int64', BigInt64Array.from([BigInt(m.cls)]), [1]),
       });
@@ -117,15 +121,15 @@ self.onmessage = async (e) => {
       }
       self.postMessage({ type: 'progress', stage: 'step', cur: i + 1, total: ts.length });
     }
-    const rgba = new Uint8Array(64 * 64 * 4);
-    for (let p = 0; p < 64 * 64; p++) {
+    const rgba = new Uint8Array(S * S * 4);
+    for (let p = 0; p < S * S; p++) {
       for (let c = 0; c < 3; c++) {
-        const v = Math.round((x[c * 4096 + p] + 1) * 127.5);
+        const v = Math.round((x[c * S * S + p] + 1) * 127.5);
         rgba[p * 4 + c] = v < 0 ? 0 : v > 255 ? 255 : v;
       }
       rgba[p * 4 + 3] = 255;
     }
-    self.postMessage({ type: 'done', rgba: rgba.buffer, ms: Date.now() - t0 }, [rgba.buffer]);
+    self.postMessage({ type: 'done', rgba: rgba.buffer, ms: Date.now() - t0, size: S }, [rgba.buffer]);
   } catch (err) {
     self.postMessage({ type: 'error', message: String((err && err.message) || err) });
   }
