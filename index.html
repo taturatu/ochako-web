@@ -1330,14 +1330,30 @@ $('mu-now').onclick = async () => {
 const autoLowMem = !!((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2));
 const autoModel = autoLowMem ? 'light' : ((navigator.deviceMemory && navigator.deviceMemory <= 4) ? 'light' : 'standard');
 const autoThreads = 1;
-const SETTING_DEFAULTS = { temperature: 0.01, topK: 5, repPenalty: 1.15, maxNew: autoLowMem ? 60 : 80, threads: autoThreads, ep: 'auto', model: autoModel, lowmem: autoLowMem, deep: false, think: false };
+const SETTINGS_VERSION = 2;
+const SETTING_DEFAULTS = { settingsVersion: SETTINGS_VERSION, temperature: 0.01, topK: 5, repPenalty: 1.15, maxNew: autoLowMem ? 60 : 80, threads: autoThreads, ep: 'auto', model: autoModel, lowmem: autoLowMem, deep: false, think: false };
 function effCfg(c) {
   return { ...c, threads: c.lowmem ? 1 : c.threads, maxSeq: c.lowmem ? 256 : 512, lowMem: !!c.lowmem };
 }
 function cfgForWorker() { return effCfg(settings); }
 function loadSettings() {
-  try { return { ...SETTING_DEFAULTS, ...JSON.parse(localStorage.getItem('ochako-settings') || '{}') }; }
-  catch (e) { return { ...SETTING_DEFAULTS }; }
+  try {
+    const saved = JSON.parse(localStorage.getItem('ochako-settings') || 'null');
+    if (!saved || typeof saved !== 'object') return { ...SETTING_DEFAULTS };
+    const merged = { ...SETTING_DEFAULTS, ...saved };
+    if (saved.settingsVersion !== SETTINGS_VERSION) {
+      // 旧バージョンの保存設定は堅実デフォルトへ1回だけ自動移行する（モデル・低メモリ等の端末設定は保持）
+      merged.settingsVersion = SETTINGS_VERSION;
+      merged.temperature = SETTING_DEFAULTS.temperature;
+      merged.topK = SETTING_DEFAULTS.topK;
+      merged.repPenalty = SETTING_DEFAULTS.repPenalty;
+      merged.maxNew = SETTING_DEFAULTS.maxNew;
+      merged.deep = false;
+      merged.think = false;
+      try { localStorage.setItem('ochako-settings', JSON.stringify(merged)); } catch (e) {}
+    }
+    return merged;
+  } catch (e) { return { ...SETTING_DEFAULTS }; }
 }
 let settings = loadSettings();
 (function applyUrlParams() {

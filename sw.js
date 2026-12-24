@@ -33,7 +33,8 @@
 // v28（2026-12-21）：画像生成の種類を 43→52 へ拡張した版を届けるための版上げ（ふうけい+3: 雪景色／砂漠／街、たべもの・キャラ+6: ハンバーガー／すし／パン／ドーナツ／おばけ／サンタ。言葉指定の辞書にも追加）。
 // v29（2026-12-21）：どうぶつを 11→26種へ全面拡張した版を届けるための版上げ（+15: くま／しか／きつね／たぬき／さる／ぶた／うし／うま／ひつじ／やぎ／にわとり／あひる／かえる／かめ／ちょう。全67種類。言葉指定の辞書にも追加）。
 // v30（2026-12-24）：生成設定のデフォルトを一番堅実な値（温度0.01・top_k 5・最大80トークン・通常モード）にした版を届けるための版上げ。
-const SHELL_CACHE = "ochako-shell-v30";
+// v31（2026-12-24）：堅実デフォルトを保存済み設定にも自動反映する版（設定バージョン移行）を届けるための版上げ。
+const SHELL_CACHE = "ochako-shell-v31";
 const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg",
   "./icons/lock.svg", "./icons/chip.svg", "./icons/bolt.svg", "./icons/offline.svg", "./icons/sliders.svg", "./icons/chat.svg",
   "./icons/image.svg", "./icons/search.svg", "./icons/gear.svg", "./icons/user.svg", "./icons/home.svg", "./icons/logout.svg",
