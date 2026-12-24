@@ -35,7 +35,7 @@
 // v30（2026-12-24）：生成設定のデフォルトを一番堅実な値（温度0.01・top_k 5・最大80トークン・通常モード）にした版を届けるための版上げ。
 // v31（2026-12-24）：堅実デフォルトを保存済み設定にも自動反映する版（設定バージョン移行）を届けるための版上げ。
 // v32（2026-12-24）：設定バージョン3へ上げ、生成に効く全項目（ペナルティ含む）を堅実値へ再移行する版を届けるための版上げ。
-const SHELL_CACHE = "ochako-shell-v32";
+const SHELL_CACHE = "ochako-shell-v33";
 const DOC_URLS = ["./", "./index.html", "./vocab.json", "./worker.js", "./imgworker.js", "./model-version.json", "./favicon.svg",
   "./icons/lock.svg", "./icons/chip.svg", "./icons/bolt.svg", "./icons/offline.svg", "./icons/sliders.svg", "./icons/chat.svg",
   "./icons/image.svg", "./icons/search.svg", "./icons/gear.svg", "./icons/user.svg", "./icons/home.svg", "./icons/logout.svg",

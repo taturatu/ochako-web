@@ -373,6 +373,7 @@
     <span>自作Transformer（約6,360万パラメータ）</span>
     <span class="spacer"></span>
     <span>推論はすべてブラウザ内で完結します</span>
+    <span>データ出典：RealPersonaChat・MRMP・JMRD（CC BY-SA 4.0）、KokoroChat（CC BY-NC-SA 4.0）</span>
   </div></footer>
 </div>
 
@@ -407,6 +408,7 @@
     <div class="auth-note">アカウントは <b>Cloudflare 上に保存</b> されます。パスワードはハッシュ化して保存し、平文では保存しません。会話履歴はアカウントに紐づけて保存されます。</div>
     <p class="auth-alt" id="auth-alt">アカウントがまだの方は <button type="button" class="text-btn" id="auth-alt-btn">アカウント作成</button></p>
     <p class="auth-alt">または <button type="button" class="text-btn" id="auth-guest">ゲストとして試す</button>（会話は保存されません）</p>
+    <p class="auth-alt"><button type="button" class="text-btn" id="auth-reset">パスワードを忘れた方</button></p>
   </div></div>
 </div>
 
@@ -559,6 +561,7 @@
   <button id="um-account"><span class="ic ic-user"></span> アカウント設定</button>
   <button id="um-settings"><span class="ic ic-gear"></span> 生成の設定</button>
   <button id="um-home"><span class="ic ic-home"></span> トップページへ</button>
+  <button id="um-export"><span class="ic ic-copy"></span> 会話履歴をエクスポート</button>
   <div class="sep"></div>
   <button id="um-logout"><span class="ic ic-logout"></span> ログアウト</button>
   <button id="um-login" class="hidden"><span class="ic ic-key"></span> ログイン / アカウント作成</button>
@@ -633,9 +636,495 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 }
 </script>
 <script>
+// ===== 改善モジュール（正規化・ルーター・事実メモリ・候補選別・出典ガード） =====
+window.ochakoImprove = (() => {
+// Model-input normalization only. Display text must keep the original string.
+const ENGLISH_EXCEPTIONS = new Set(("hello hi ok okay yes no ai api cpu gpu url http https www google youtube twitter github "
+ + "windows mac linux iphone android chatgpt Muse openai python javascript html css json onnx worker cloudflare "
+ + "tokyo osaka kyoto japan english music video game news sports school book cat dog love happy thank thanks please "
+ + "good morning night today tomorrow yesterday what when where who why how this that with from have will your").split(" "));
+
+const SYLLABLES = {
+  kya:"きゃ",kyu:"きゅ",kyo:"きょ",gya:"ぎゃ",gyu:"ぎゅ",gyo:"ぎょ",
+  sha:"しゃ",shu:"しゅ",sho:"しょ",sya:"しゃ",syu:"しゅ",syo:"しょ",
+  ja:"じゃ",ju:"じゅ",jo:"じょ",jya:"じゃ",jyu:"じゅ",jyo:"じょ",zya:"じゃ",zyu:"じゅ",zyo:"じょ",
+  cha:"ちゃ",chu:"ちゅ",cho:"ちょ",cya:"ちゃ",cyu:"ちゅ",cyo:"ちょ",tya:"ちゃ",tyu:"ちゅ",tyo:"ちょ",
+  dya:"ぢゃ",dyu:"ぢゅ",dyo:"ぢょ",
+  nya:"にゃ",nyu:"にゅ",nyo:"にょ",hya:"ひゃ",hyu:"ひゅ",hyo:"ひょ",
+  bya:"びゃ",byu:"びゅ",byo:"びょ",pya:"ぴゃ",pyu:"ぴゅ",pyo:"ぴょ",
+  mya:"みゃ",myu:"みゅ",myo:"みょ",rya:"りゃ",ryu:"りゅ",ryo:"りょ",
+  fa:"ふぁ",fi:"ふぃ",fe:"ふぇ",fo:"ふぉ",wi:"うぃ",we:"うぇ",wo:"を",
+  va:"ゔぁ",vi:"ゔぃ",vu:"ゔ",ve:"ゔぇ",vo:"ゔぉ",
+  shi:"し",chi:"ち",tsu:"つ",kyaa:"きゃあ",
+  ka:"か",ki:"き",ku:"く",ke:"け",ko:"こ",ga:"が",gi:"ぎ",gu:"ぐ",ge:"げ",go:"ご",
+  sa:"さ",si:"し",su:"す",se:"せ",so:"そ",za:"ざ",zi:"じ",zu:"ず",ze:"ぜ",zo:"ぞ",
+  ta:"た",ti:"ち",tu:"つ",te:"て",to:"と",da:"だ",di:"ぢ",du:"づ",de:"で",do:"ど",
+  na:"な",ni:"に",nu:"ぬ",ne:"ね",no:"の",ha:"は",hi:"ひ",hu:"ふ",fu:"ふ",he:"へ",ho:"ほ",
+  ba:"ば",bi:"び",bu:"ぶ",be:"べ",bo:"ぼ",pa:"ぱ",pi:"ぴ",pu:"ぷ",pe:"ぺ",po:"ぽ",
+  ma:"ま",mi:"み",mu:"む",me:"め",mo:"も",ya:"や",yu:"ゆ",yo:"よ",
+  ra:"ら",ri:"り",ru:"る",re:"れ",ro:"ろ",wa:"わ",
+  ji:"じ",a:"あ",i:"い",u:"う",e:"え",o:"お"
+};
+// Long-vowel spellings applied after a syllable ending in the matching vowel.
+const LONG_AFTER = { "お":"う", "え":"い", "う":"う", "い":"い", "あ":"あ" };
+
+const WORD_MAP = { konnichiwa:"こんにちは", konbanwa:"こんばんは", wa:"は", wo:"を", no:"の", ni:"に", de:"で", to:"と", mo:"も", ka:"か", ga:"が", he:"へ",
+  ohayou:"おはよう", arigatou:"ありがとう", sayounara:"さようなら", otsukaresama:"おつかれさま" };
+function romajiWordToHiragana(word) {
+  const w = word.toLowerCase();
+  if (WORD_MAP[w]) return WORD_MAP[w];
+  if (ENGLISH_EXCEPTIONS.has(w) || w.length < 2) return null;
+  let i = 0, out = "", prevKana = "";
+  while (i < w.length) {
+    const rest = w.slice(i);
+    // n' / nn / n before consonant or end
+    if (rest.startsWith("n'")) { out += "ん"; prevKana = "ん"; i += 2; continue; }
+    if (rest[0] === "n" && (rest.length === 1 || !"aiueoy".includes(rest[1]))) {
+      // nn before vowel: first n is ん, second starts syllable
+      out += "ん"; prevKana = "ん"; i += 1; continue;
+    }
+    // sokuon: doubled consonant (not nn) or tch/cch
+    if (/^(tch|cch)/.test(rest)) { out += "っ"; i += 1; continue; }
+    if (rest.length > 1 && rest[0] === rest[1] && !"aiueon".includes(rest[0])) {
+      out += "っ"; i += 1; continue;
+    }
+    // long vowel variants: ou/oo/oh after o-syllable, ei/ee after e, uu, ii
+    if (prevKana && i > 0) {
+      const last = prevKana.slice(-1);
+      if (last === "お" && (rest.startsWith("u") || rest.startsWith("o") || rest.startsWith("h"))) {
+        out += "う"; i += 1; prevKana = "う"; continue;
+      }
+      if (last === "え" && (rest.startsWith("i") || rest.startsWith("e"))) {
+        out += "い"; i += 1; prevKana = "い"; continue;
+      }
+      if ((last === "う" && rest.startsWith("u")) || (last === "い" && rest.startsWith("i"))) {
+        out += last; i += 1; continue;
+      }
+    }
+    let matched = null;
+    for (const len of [4,3,2,1]) {
+      const s = rest.slice(0, len);
+      if (SYLLABLES[s]) { matched = s; break; }
+    }
+    if (!matched) return null; // not romaji: leave untouched (English etc.)
+    // A lone vowel at start is fine; a consonant-only remainder is not.
+    out += SYLLABLES[matched];
+    prevKana = SYLLABLES[matched];
+    i += matched.length;
+  }
+  // Require at least one consonant syllable or a long word, to avoid mangling "a", "I", "e-mail" parts.
+  if (!/[bcdfghjklmnpqrstvwyz]/.test(w)) return null;
+  return out;
+}
+
+const UNIT_MAP = [
+  [/㎏/g,"kg"],[/㎞/g,"km"],[/㎝/g,"cm"],[/㎜/g,"mm"],[/㎡/g,"平方メートル"],[/㎥/g,"立方メートル"],
+  [/℃/g,"度"],[/°C/g,"度"],[/％/g,"%"],[/＠/g,"@"],[/～/g,"〜"],[/～/g,"〜"]
+];
+
+function normalizeForModel(input) {
+  let s = String(input ?? "");
+  // Full-width ASCII / digits / space -> half-width; half-width kana -> full via NFKC for kana only segments
+  s = s.replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  s = s.replace(/\u3000/g, " ");
+  s = s.replace(/[\uFF61-\uFF9F]+/g, (seg) => seg.normalize("NFKC"));
+  for (const [re, rep] of UNIT_MAP) s = s.replace(re, rep);
+  // Thousands separators and decimal point stability
+  s = s.replace(/(\d),(?=\d{3}\b)/g, "$1");
+  s = s.replace(/(\d)．(\d)/g, "$1.$2");
+  // Punctuation: half-width ! ? , . next to Japanese -> full-width; keep decimals / URLs
+  s = s.replace(/([^\x00-\x7F])!/g, "$1！").replace(/([^\x00-\x7F])\?/g, "$1？");
+  s = s.replace(/([^\x00-\x7F]),/g, "$1、").replace(/([^\x00-\x7F])\.(?!\d)/g, "$1。");
+  s = s.replace(/\.{3,}/g, "…").replace(/！{2,}/g, "！！").replace(/？{2,}/g, "？？");
+  // Unit spacing: 3 km -> 3km, 5 % -> 5%
+  s = s.replace(/(\d)\s+(km|cm|mm|kg|mg|ml|円|歳|才|個|人|分|秒|時間|日|月|年|%)/gi, "$1$2");
+  // Romaji runs (letters + internal apostrophe). Skip runs inside URLs/emails.
+  s = s.replace(/[A-Za-z][A-Za-z']*/g, (word, offset, whole) => {
+    const before = whole.slice(Math.max(0, offset - 8), offset);
+    if (/[:/@._-]$/.test(before) || /^(https?|www)$/i.test(word)) return word;
+    const hira = romajiWordToHiragana(word);
+    return hira ?? word;
+  });
+  // Collapse spaces introduced around converted kana, keep single spaces elsewhere
+  s = s.replace(/([\u3040-\u30FF\u4E00-\u9FFF]) +(?=[\u3040-\u30FF\u4E00-\u9FFF])/g, "$1");
+  return s.trim();
+}
+
+// Router + fact memory + candidate scoring + hallucination guard.
+// Pure functions, no DOM, so they can be unit-tested and dropped into index.html.
+
+// ---------- deterministic engines ----------
+const KANJI_NUM = {零:0,〇:0,一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10,百:100,千:1000,万:10000};
+function parseJapaneseNumber(s) {
+  s = String(s).trim();
+  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  if (!/^[零〇一二三四五六七八九十百千万]+$/.test(s)) return null;
+  let total = 0, section = 0, num = 0;
+  for (const ch of s) {
+    const v = KANJI_NUM[ch];
+    if (v === 10000) { section = (section + num) * v; total += section; section = 0; num = 0; }
+    else if (v >= 10) { section += (num || 1) * v; num = 0; }
+    else num = v;
+  }
+  return total + section + num;
+}
+// Safe arithmetic: tokenize, shunting-yard, no eval.
+function evalArithmetic(expr) {
+  const tokens = String(expr).replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-")
+    .match(/\d+(?:\.\d+)?|[+\-*/()]/g);
+  if (!tokens || tokens.join("") !== String(expr).replace(/[\s×÷−]/g,"").replace(/×/g,"*")) {
+    // fallthrough check below handles validity; keep strict:
+  }
+  if (!tokens) return null;
+  const prec = {"+":1,"-":1,"*":2,"/":2};
+  const out = [], ops = [];
+  let expectOperand = true;
+  for (const t of tokens) {
+    if (/^\d/.test(t)) { if (!expectOperand) return null; out.push(Number(t)); expectOperand = false; }
+    else if (t === "(") { if (!expectOperand) return null; ops.push(t); }
+    else if (t === ")") {
+      if (expectOperand) return null;
+      while (ops.length && ops.at(-1) !== "(") out.push(ops.pop());
+      if (!ops.length) return null; ops.pop(); expectOperand = false;
+    } else {
+      if (expectOperand) { if (t === "-") { out.push(0); } else return null; }
+      while (ops.length && prec[ops.at(-1)] >= prec[t]) out.push(ops.pop());
+      ops.push(t); expectOperand = true;
+    }
+  }
+  if (expectOperand) return null;
+  while (ops.length) { const op = ops.pop(); if (op === "(") return null; out.push(op); }
+  const st = [];
+  for (const t of out) {
+    if (typeof t === "number") st.push(t);
+    else { const b = st.pop(), a = st.pop(); if (a === undefined || b === undefined) return null;
+      st.push(t==="+"?a+b:t==="-"?a-b:t==="*"?a*b:(b===0?NaN:a/b)); }
+  }
+  return st.length === 1 && Number.isFinite(st[0]) ? st[0] : null;
+}
+function tryCalculate(text) {
+  let s = normalizeForModel(text).replace(/[？?。\s]/g,"")
+    .replace(/たす|足す/g,"+").replace(/ひく|引く/g,"-").replace(/かける|掛ける/g,"*")
+    .replace(/わる|割る/g,"/").replace(/は$|いくつ$|答えは$/g,"");
+  // kanji numerals adjacent to operators
+  s = s.replace(/[零〇一二三四五六七八九十百千万]+/g, (m) => { const n = parseJapaneseNumber(m); return n===null?m:String(n); });
+  if (!/^[\d.+\-*/()×÷]+$/.test(s) || !/[+\-*/×÷]/.test(s)) return null;
+  const v = evalArithmetic(s);
+  if (v === null) return null;
+  const shown = Number.isInteger(v) ? String(v) : String(Math.round(v*1e10)/1e10);
+  return { route:"calculate", answer:`${shown}だよ。`, value:v };
+}
+const UNITS = { // to base
+  km:["m",1000], m:["m",1], cm:["m",0.01], mm:["m",0.001],
+  kg:["g",1000], g:["g",1], mg:["g",0.001],
+  l:["ml",1000], ml:["ml",1],
+  "キロメートル":["m",1000], "メートル":["m",1], "センチメートル":["m",0.01], "ミリメートル":["m",0.001],
+  "キログラム":["g",1000], "グラム":["g",1], "リットル":["ml",1000], "ミリリットル":["ml",1],
+};
+const UNIT_ALIAS = { "キロ":"km" };
+function tryUnitConvert(text) {
+  const s = normalizeForModel(text);
+  const m = s.match(/(-?\d+(?:\.\d+)?)\s*([a-zA-Z]+|キロメートル|メートル|センチメートル|ミリメートル|キログラム|グラム|リットル|ミリリットル|キロ)\s*(?:は|を)?\s*(?:何|いくつ)?\s*([a-zA-Z]+|キロメートル|メートル|センチメートル|ミリメートル|キログラム|グラム|リットル|ミリリットル|キロ)\s*(?:で|に)?(?:いくつ|何|どれくらい)?/);
+  if (!m) return null;
+  const from = (UNIT_ALIAS[m[2]] || m[2]).toLowerCase(), to = (UNIT_ALIAS[m[3]] || m[3]).toLowerCase();
+  const fu = UNITS[from] || UNITS[m[2]], tu = UNITS[to] || UNITS[m[3]];
+  if (!fu || !tu || fu[0] !== tu[0]) return null;
+  const v = Number(m[1]) * fu[1] / tu[1];
+  const shown = Number.isInteger(v) ? String(v) : String(Math.round(v*1e10)/1e10);
+  return { route:"unit", answer:`${shown}${m[3]}だよ。`, value:v };
+}
+function tryDateTime(text, now = new Date()) {
+  const s = normalizeForModel(text);
+  const pad = (n) => String(n).padStart(2,"0");
+  const weekdays = ["日","月","火","水","木","金","土"];
+  if (/今何時|現在時刻|いま何時/.test(s))
+    return { route:"datetime", answer:`今は${now.getHours()}時${pad(now.getMinutes())}分だよ。` };
+  if (/今日.*(何日|何曜日|日付)|日付.*(今日|教えて)/.test(s))
+    return { route:"datetime", answer:`今日は${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日（${weekdays[now.getDay()]}）だよ。` };
+  const dm = s.match(/(\d{4})年(\d{1,2})月(\d{1,2})日.*何曜日/);
+  if (dm) { const d = new Date(+dm[1], +dm[2]-1, +dm[3]);
+    if (d.getMonth() === +dm[2]-1) return { route:"datetime", answer:`${weekdays[d.getDay()]}曜日だよ。` }; }
+  const diff = s.match(/今日から(\d+)日後/);
+  if (diff) { const d = new Date(now); d.setDate(d.getDate()+Number(diff[1]));
+    return { route:"datetime", answer:`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${weekdays[d.getDay()]}）だよ。` }; }
+  return null;
+}
+
+// ---------- fact memory ----------
+const FACT_PATTERNS = [
+  { key:"name", re:/(?:私|わたし|ぼく|僕|俺|おれ)の(?:名前|なまえ)は(.+?)(?:だよ|です|だ|。|$)/, q:/名前.*(何|なん|覚え)/ },
+  { key:"favorite", re:/(?:私|わたし|ぼく|僕|俺)の好きな(?:もの|こと|食べ物)?は(.+?)(?:だよ|です|だ|。|$)/, q:/好きな.*(何|なん)/ },
+  { key:"hate", re:/(?:私|わたし|ぼく|僕|俺)の嫌いな(?:もの|こと|食べ物)?は(.+?)(?:だよ|です|だ|。|$)/, q:/嫌いな.*(何|なん)/ },
+  { key:"pet", re:/(?:私|わたし|ぼく|僕|俺)の(?:ペット|犬|猫)(?:の名前)?は(.+?)(?:だよ|です|だ|。|$)/, q:/(ペット|犬|猫).*(名前|何)/ },
+  { key:"hometown", re:/(?:私|わたし|ぼく|僕|俺)の出身は(.+?)(?:だよ|です|だ|。|$)/, q:/出身.*(どこ|何)/ },
+  { key:"age", re:/(?:私|わたし|ぼく|僕|俺)は(\d+)歳/, q:/(何歳|年齢)/ },
+  { key:"birthday", re:/(?:私|わたし|ぼく|僕|俺)の誕生日は(.+?)(?:だよ|です|だ|。|$)/, q:/誕生日.*(いつ|何)/ },
+];
+class FactMemory {
+  constructor(store = {}) { this.facts = { ...store }; } // {key:{value,updatedAt,source}}
+  // Returns {action:'set'|'correct'|'delete'|'none', key?, value?, previous?}
+  ingest(userText, now = Date.now()) {
+    const s = normalizeForModel(userText);
+    if (/忘れて|覚えていること.*消して|メモリ.*消して/.test(s)) {
+      for (const p of FACT_PATTERNS) if (p.q.test(s) || s.includes(p.key)) {
+        const prev = this.facts[p.key]; delete this.facts[p.key];
+        return { action:"delete", key:p.key, previous:prev?.value ?? null };
+      }
+      const n = Object.keys(this.facts).length; this.facts = {};
+      return { action:"delete", key:"all", previous:n };
+    }
+    for (const p of FACT_PATTERNS) {
+      const m = s.match(p.re);
+      if (m && m[1].trim() && !/^(何|なん|どこ|いつ|誰|だれ)/.test(m[1].trim())) {
+        const value = m[1].trim().replace(/[。、]$/,"");
+        const prev = this.facts[p.key]?.value ?? null;
+        this.facts[p.key] = { value, updatedAt: now, source: userText };
+        return { action: prev && prev !== value ? "correct" : "set", key:p.key, value, previous:prev };
+      }
+    }
+    return { action:"none" };
+  }
+  answerIfAsked(userText) {
+    const s = normalizeForModel(userText);
+    for (const p of FACT_PATTERNS) {
+      if (p.q.test(s)) {
+        const f = this.facts[p.key];
+        if (!f) return { route:"fact-memory", answer:"それはまだ聞いてないよ。教えてくれたら覚えるね。", known:false, key:p.key };
+        return { route:"fact-memory", answer:`${f.value}だよ。`, known:true, key:p.key };
+      }
+    }
+    return null;
+  }
+  // Compact injection block for model context (facts only, newest first, capped).
+  injection(maxChars = 200) {
+    const lines = Object.entries(this.facts)
+      .sort((a,b) => b[1].updatedAt - a[1].updatedAt)
+      .map(([k,v]) => `${k}: ${v.value}`);
+    let out = "";
+    for (const l of lines) { if ((out + l).length > maxChars) break; out += (out?"\n":"") + l; }
+    return out;
+  }
+  toJSON() { return this.facts; }
+}
+
+// ---------- history recall ----------
+function searchHistory(messages, query, limit = 3) {
+  const q = normalizeForModel(query).replace(/(覚えてる|覚えている|前に|言った|話した|何だっけ|なんだっけ|？|\?)/g,"");
+  const grams = new Set(); for (let i=0;i+1<q.length;i++) grams.add(q.slice(i,i+2));
+  return messages.map((msg, idx) => {
+    const t = normalizeForModel(msg.text || "");
+    let hit = 0; for (const g of grams) if (t.includes(g)) hit++;
+    return { idx, msg, score: grams.size ? hit/grams.size : 0 };
+  }).filter(r => r.score >= 0.25).sort((a,b) => b.score-a.score).slice(0,limit);
+}
+function tryRecall(text, messages) {
+  if (!/(覚えて|前に.*(言|話)|何だっけ|なんだっけ|思い出)/.test(normalizeForModel(text))) return null;
+  const hits = searchHistory(messages, text);
+  if (!hits.length) return { route:"recall", answer:"その話は履歴に見つからなかったよ。", hits:[] };
+  return { route:"recall", answer:`前に「${hits[0].msg.text}」って話してたよ。`, hits };
+}
+
+// ---------- image intent ----------
+function tryImageIntent(text, classes128 = []) {
+  const s = normalizeForModel(text);
+  if (!/(描いて|絵を|画像を|イラストを|写真みたいに)/.test(s)) return null;
+  const want128 = /128|きれい|高解像度/.test(s);
+  const subject = s.replace(/(を)?(描いて|絵を|画像を|イラストを).*/,"").trim();
+  const supported128 = classes128.some(c => subject.includes(c));
+  return { route:"image", subject, requestedRes: want128?128:64,
+           effectiveRes: want128 && !supported128 ? 64 : (want128?128:64),
+           fallbackNotice: want128 && !supported128
+             ? "128×128に対応していない種類なので、64×64で生成するね。" : null };
+}
+
+// ---------- candidate scoring ----------
+const DEFLECT = ["わからない","分からない","知らない","むずかしい","難しい"];
+function scoreCandidate(text, ctx = {}) {
+  const t = String(text || "").trim();
+  if (!t) return -100;
+  let score = 0;
+  const qWords = ctx.qWords || new Set();
+  let hit = 0; for (const w of qWords) if (t.includes(w)) hit++;
+  if (qWords.size) score += 30 * hit / qWords.size;
+  if (ctx.isQuestion && qWords.size && hit === 0) score -= 15;
+  // history grounding: reward overlap with earlier user facts, penalize contradiction
+  for (const fact of ctx.facts || []) {
+    if (fact.value && t.includes(fact.value)) score += 12;
+    if (fact.value && ctx.contradictions?.some(c => t.includes(c))) score -= 25;
+  }
+  // direct answer: starts with the answer-ish content, not a question back
+  if (ctx.isQuestion && /[？?]\s*$/.test(t) && hit === 0) score -= 8;
+  if (ctx.isQuestion && t.length >= 4 && !/[？?]\s*$/.test(t)) score += 4;
+  if (DEFLECT.some(p => t.includes(p))) score -= ctx.isRecall ? 25 : 8;
+  // repetition
+  const sents = t.split(/[。！？]/).filter(Boolean);
+  const seen = new Set(); let rep = 0;
+  for (const s of sents) { if (seen.has(s)) rep++; seen.add(s); }
+  score -= Math.min(18, 6*rep);
+  if (/(.)\1{5,}/.test(t)) score -= 15;
+  // fabricated citation smell
+  if (/(出典|参考文献|によると|https?:\/\/)/.test(t) && !(ctx.allowedSources?.length)) score -= 20;
+  const len = t.length;
+  if (len < 4) score -= 20; else if (len >= 10 && len <= 160) score += 4;
+  if (len > 400) score -= 12;
+  return score;
+}
+function pickBestCandidate(candidates, ctx) {
+  let best = null;
+  for (const c of candidates) {
+    const score = scoreCandidate(c.text ?? c, ctx);
+    if (!best || score > best.score) best = { text: c.text ?? c, score };
+  }
+  return best;
+}
+
+// ---------- hallucination guard for deep / research modes ----------
+function guardDeepOutput(text, { sources = [] } = {}) {
+  let t = String(text || "");
+  const flags = [];
+  if (!sources.length) {
+    // Strip invented citations / URLs / "according to" attributions.
+    if (/https?:\/\//.test(t)) { t = t.replace(/https?:\/\/\S+/g,""); flags.push("url-removed"); }
+    if (/(出典|参考文献|論文|調査によると|報道によると)/.test(t)) {
+      t = t.replace(/[^。]*(出典|参考文献|論文|調査によると|報道によると)[^。]*。?/g,"");
+      flags.push("citation-removed");
+    }
+  }
+  t = t.replace(/\s{2,}/g," ").trim();
+  return { text: t, flags, grounded: sources.length > 0 };
+}
+const DEEP_SYSTEM_GUARD =
+  "出典を創作しない。URL・論文名・調査名を作らない。知らないことは知らないと言う。" +
+  "与えられた材料に無い固有名詞・数値を断定しない。";
+
+// ---------- top-level route ----------
+function route(text, { messages = [], factMemory = null, now = new Date(), classes128 = [] } = {}) {
+  const normalized = normalizeForModel(text);
+  const calc = tryCalculate(text); if (calc) return { ...calc, normalized };
+  const unit = tryUnitConvert(text); if (unit) return { ...unit, normalized };
+  const dt = tryDateTime(text, now); if (dt) return { ...dt, normalized };
+  if (factMemory) {
+    const ing = factMemory.ingest(text);
+    if (ing.action === "delete") return { route:"fact-memory", normalized,
+      answer: ing.key === "all" ? "覚えていたことを全部消したよ。" : "そのことは忘れたよ。", ingest: ing };
+    const ans = factMemory.answerIfAsked(text); if (ans) return { ...ans, normalized };
+    if (ing.action !== "none") return { route:"fact-memory", normalized,
+      answer: ing.action === "correct" ? `覚え直したよ。${ing.value}だね。` : `覚えたよ。${ing.value}だね。`, ingest: ing };
+  }
+  const rec = tryRecall(text, messages); if (rec) return { ...rec, normalized };
+  const img = tryImageIntent(text, classes128); if (img) return { ...img, normalized };
+  return { route:"model", normalized,
+           injection: factMemory ? factMemory.injection() : "" };
+}
+
+// Image judge scaffolding: oracle@k ceiling measurement + self-loop guard set.
+// A judge is any function (imageFeatures, spec) -> score in [0,1].
+// spec: {subject, color, size} ; features are whatever the caller extracts
+// (pixels, embeddings, classifier probs). No judge model is bundled here.
+
+// Oracle@k: if a perfect selector picked among k candidates, how often would
+// at least one candidate be acceptable? This is the ceiling any judge can reach.
+function oracleAtK(groups, isAcceptable) {
+  // groups: array of candidate arrays (one group per prompt)
+  if (!groups.length) return { k: 0, rate: 0, groups: 0 };
+  const k = Math.max(...groups.map(g => g.length));
+  const hits = groups.filter(g => g.some(isAcceptable)).length;
+  return { k, rate: hits / groups.length, groups: groups.length };
+}
+function judgePickRate(groups, judge, spec, isAcceptable) {
+  if (!groups.length) return { rate: 0, groups: 0 };
+  let hits = 0;
+  for (const g of groups) {
+    let best = null, bestScore = -Infinity;
+    for (const c of g) { const s = judge(c, spec); if (s > bestScore) { bestScore = s; best = c; } }
+    if (best && isAcceptable(best)) hits++;
+  }
+  return { rate: hits / groups.length, groups: groups.length };
+}
+function ceilingReport(groups, judge, spec, isAcceptable) {
+  const oracle = oracleAtK(groups, isAcceptable);
+  const judgeR = judgePickRate(groups, judge, spec, isAcceptable);
+  const random = groups.length
+    ? groups.reduce((a,g)=>a+(g.length?g.filter(isAcceptable).length/g.length:0),0)/groups.length : 0;
+  return { oracleAtK: oracle.rate, k: oracle.k, judgeRate: judgeR.rate, randomRate: random,
+           headroom: oracle.rate - judgeR.rate, groups: groups.length };
+}
+
+// Self-loop guard: a judge trained/selected on the generator's own outputs can
+// collapse to preferring generator artifacts. Verification set design:
+//  - holdout prompts never used for judge fitting (disjoint subjects x colors)
+//  - adversarial negatives: right subject wrong color/size, wrong subject right color,
+//    blank/noise, mirrored, color-shifted copies of positives
+//  - cross-generator positives: same spec rendered by a different method
+//    (here: simple shape renderer spec) so artifact preference is detectable
+//  - report judge accuracy per slice; flag if own-generator slice >> cross slice.
+function buildVerificationSet({ subjects, colors, sizes }) {
+  const cases = [];
+  for (const subject of subjects) for (const color of colors) for (const size of sizes) {
+    cases.push({ spec:{subject,color,size}, kind:"positive-own", expect:"accept" });
+    const otherColor = colors.find(c => c !== color);
+    if (otherColor) cases.push({ spec:{subject,color,size}, render:{subject,color:otherColor,size},
+                                 kind:"negative-wrong-color", expect:"reject" });
+    const otherSubject = subjects.find(s => s !== subject);
+    if (otherSubject) cases.push({ spec:{subject,color,size}, render:{subject:otherSubject,color,size},
+                                   kind:"negative-wrong-subject", expect:"reject" });
+    cases.push({ spec:{subject,color,size}, render:{subject,color,size,source:"cross-generator"},
+                 kind:"positive-cross", expect:"accept" });
+    cases.push({ spec:{subject,color,size}, render:{blank:true}, kind:"negative-blank", expect:"reject" });
+  }
+  return cases;
+}
+function sliceReport(results) {
+  // results: [{kind, correct}]
+  const by = {};
+  for (const r of results) { by[r.kind] ??= {n:0,ok:0}; by[r.kind].n++; if (r.correct) by[r.kind].ok++; }
+  for (const k of Object.keys(by)) by[k].rate = by[k].n ? by[k].ok/by[k].n : 0;
+  const own = by["positive-own"]?.rate ?? null, cross = by["positive-cross"]?.rate ?? null;
+  return { slices: by, selfLoopSuspected: own !== null && cross !== null && own - cross > 0.2 };
+}
+// Simple feature judge (color histogram + subject prob from caller) as a baseline.
+function baselineJudge(features, spec) {
+  if (!features || features.blank) return 0;
+  let s = 0;
+  if (features.subject === spec.subject) s += 0.6;
+  if (features.color === spec.color) s += 0.25;
+  if (features.size === spec.size) s += 0.15;
+  return s;
+}
+function imageFallbackNotice(requestedRes, subject, classes128) {
+  if (requestedRes === 128 && !classes128.includes(subject))
+    return "128×128に対応していない種類なので、64×64で生成するね。";
+  return null;
+}
+function combinationMatrix(subjects, colors, sizes) {
+  const out = [];
+  for (const subject of subjects) for (const color of colors) for (const size of sizes)
+    out.push({ subject, color, size, prompt: `${color}の${subject}を${size}で描いて` });
+  return out;
+}
+
+return { route, FactMemory, guardDeepOutput, normalizeForModel, scoreCandidate, imageFallbackNotice };
+})();
+</script>
+<script>
 // ===== 共通ヘルパー・状態 =====
 const $ = (id) => document.getElementById(id);
 const API_BASE = "https://ochako-accounts-api.tatukoba115.workers.dev";
+
+// ===== 事実メモリ（端末内保存） =====
+const factMemory = new window.ochakoImprove.FactMemory((() => {
+  try { return JSON.parse(localStorage.getItem('ochako-facts') || '{}'); } catch (e) { return {}; }
+})());
+function saveFactMemory() { try { localStorage.setItem('ochako-facts', JSON.stringify(factMemory.toJSON())); } catch (e) {} }
+function routeInput(text, conv) {
+  try {
+    const prior = conv ? conv.messages.slice(0, -1).map((m) => ({ role: m.role, text: m.text })) : [];
+    const r = window.ochakoImprove.route(text, { messages: prior, factMemory });
+    saveFactMemory();
+    return r;
+  } catch (e) { return { route: 'model', normalized: text, injection: '' }; }
+}
+
 let currentUser = null;           // {name, email} ログイン中のみ
 let guestMode = false;
 let conversations = [];           // [{id, title, createdAt, updatedAt, messages:[{role,text,meta,deep}]}]
@@ -971,6 +1460,42 @@ $('userChip').onclick = (ev) => {
 document.addEventListener('click', (ev) => { if (!userMenu.contains(ev.target)) userMenu.classList.remove('open'); });
 $('um-home').onclick = () => { userMenu.classList.remove('open'); showView('landing'); };
 $('um-logout').onclick = () => { userMenu.classList.remove('open'); doLogout(); };
+
+// ===== パスワード再発行・エクスポート =====
+$('auth-reset').onclick = async () => {
+  const email = ($('auth-email').value || '').trim() || prompt('登録したメールアドレスを入力してください');
+  if (!email) return;
+  try {
+    await api('/api/password-reset/request', { method: 'POST', body: JSON.stringify({ email }) });
+  } catch (e) { /* 存在推測を避けるため結果は一律に案内する */ }
+  authError('再発行の案内を送信しました。メールが届かない場合は、登録済みのアドレスか確認してください。');
+};
+$('um-export').onclick = async () => {
+  userMenu.classList.remove('open');
+  try {
+    const data = currentUser ? await api('/api/export') : { conversations };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ochako-history.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch (e) { alert('エクスポートに失敗しました: ' + e.message); }
+};
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const token = q.get('reset_token');
+  if (!token) return;
+  const email = q.get('email') || prompt('登録したメールアドレスを入力してください');
+  const password = prompt('新しいパスワードを入力してください（6文字以上）');
+  if (!email || !password) return;
+  try {
+    await api('/api/password-reset/confirm', { method: 'POST', body: JSON.stringify({ email, token, password }) });
+    alert('パスワードを変更しました。新しいパスワードでログインしてください。');
+    history.replaceState(null, '', location.pathname);
+  } catch (e) { alert('再発行に失敗しました: ' + e.message); }
+})();
+
 $('um-login').onclick = () => { userMenu.classList.remove('open'); goAuth('login'); };
 $('um-settings').onclick = () => { userMenu.classList.remove('open'); openSettings(); };
 $('um-account').onclick = () => { userMenu.classList.remove('open'); renderAccountModal(); $('accountModal').classList.add('open'); };
@@ -1603,7 +2128,7 @@ async function generateWithSelection(hist, partialEl) {
       break;
     }
     lastStats = r.stats;
-    if (r.text && r.text.trim()) cands.push({ text: r.text, stats: r.stats, score: scoreCandidate(r.text, ctx) });
+    if (r.text && r.text.trim()) cands.push({ text: r.text, stats: r.stats, score: scoreCandidate(r.text, ctx) + 0.5 * window.ochakoImprove.scoreCandidate(r.text, { qWords: ctx.qWords, isQuestion: ctx.isQuestion, isRecall: ctx.isRecall, facts: Object.values(factMemory.facts || {}) }) });
   }
   if (cands.length === 0) return { text: '', stats: lastStats, error: null };
   let best = cands[0];
@@ -1880,6 +2405,23 @@ async function doSendText(text) {
   }
   conv.updatedAt = Date.now();
   renderConvList(); renderMessages(); scheduleSaveConversations();
+  const routed = routeInput(text, conv);
+  if (routed && routed.answer && ['unit','fact-memory','recall'].includes(routed.route)) {
+    conv.messages.push({ role: 'assistant', text: routed.answer });
+    conv.updatedAt = Date.now();
+    renderMessages(); renderConvList(); scheduleSaveConversations();
+    inp.focus();
+    return;
+  }
+  if (routed && routed.route === 'image') {
+    const note = routed.fallbackNotice ? routed.fallbackNotice + ' ' : '';
+    conv.messages.push({ role: 'assistant', text: note + '画像生成は左の「画像生成」から作れるよ。種類や色、大きさを選んでね。' });
+    conv.updatedAt = Date.now();
+    renderMessages(); renderConvList(); scheduleSaveConversations();
+    inp.focus();
+    return;
+  }
+  const modelText = (routed && routed.normalized) || text;
   const direct = tryDirectAnswer(text);
   if (direct) {
     // 計算・現在日時は全モード共通でサイト側が正確に答える（モデル生成は行わない）
@@ -1889,12 +2431,17 @@ async function doSendText(text) {
     inp.focus();
     return;
   }
-  if (settings.deep) { await doDeepSend(conv, text); return; }
-  if (settings.think) { await doThinkSend(conv, text); return; }
+  if (settings.deep) { await doDeepSend(conv, modelText); return; }
+  if (settings.think) { await doThinkSend(conv, modelText); return; }
   const wrap = tempWrap({ role: 'assistant', text: '考え中…' });
   const bubble = bubbleOf(wrap);
   setGenerating(true);
   const hist = conv.messages.map((m) => ({ role: m.role, text: m.text }));
+  if (hist.length && hist[hist.length - 1].role === 'user') hist[hist.length - 1] = { role: 'user', text: modelText };
+  if (routed && routed.injection) {
+    hist.unshift({ role: 'assistant', text: 'うん、覚えてるよ。' });
+    hist.unshift({ role: 'user', text: '覚えていること：\n' + routed.injection });
+  }
   const { text: out, stats, error } = await generateWithSelection(hist, bubble);
   setGenerating(false);
   currentPartialEl = null;
@@ -1993,9 +2540,10 @@ async function doDeepSend(conv, question) {
        { role: 'assistant', text: memo },
        { role: 'user', text: 'では、最終的な答えを分かりやすくまとめてください。' }],
       { maxNew: Math.min(120, Math.max(settings.maxNew, 80)), temperature: settings.temperature });
-    finalBubble.textContent = fin || '（応答が生成できませんでした）';
-    if (fin) {
-      conv.messages.push({ role: 'assistant', text: fin, meta: 'ディープリサーチ（分解→下書き→統合の5段階）' + (lastStats ? ' ・ ' + statsText(lastStats) : ''), deep: steps });
+    const finGuarded = fin ? window.ochakoImprove.guardDeepOutput(fin).text : fin;
+    finalBubble.textContent = finGuarded || '（応答が生成できませんでした）';
+    if (finGuarded) {
+      conv.messages.push({ role: 'assistant', text: finGuarded, meta: 'ディープリサーチ（分解→下書き→統合の5段階）' + (lastStats ? ' ・ ' + statsText(lastStats) : ''), deep: steps });
       conv.updatedAt = Date.now();
     }
   } catch (e) {
@@ -2089,9 +2637,10 @@ async function doThinkSend(conv, question) {
        { role: 'assistant', text: memo },
        { role: 'user', text: 'では、じっくり考えたうえで、最終的な答えを分かりやすく教えてください。' }],
       { maxNew: Math.min(120, Math.max(settings.maxNew, 80)), temperature: settings.temperature });
-    finalBubble.textContent = fin || '（応答が生成できませんでした）';
-    if (fin) {
-      conv.messages.push({ role: 'assistant', text: fin, meta: '深く考える（道筋→見直し→回答の3段階）' + (lastStats ? ' ・ ' + statsText(lastStats) : ''), think: steps });
+    const finGuarded = fin ? window.ochakoImprove.guardDeepOutput(fin).text : fin;
+    finalBubble.textContent = finGuarded || '（応答が生成できませんでした）';
+    if (finGuarded) {
+      conv.messages.push({ role: 'assistant', text: finGuarded, meta: '深く考える（道筋→見直し→回答の3段階）' + (lastStats ? ' ・ ' + statsText(lastStats) : ''), think: steps });
       conv.updatedAt = Date.now();
     }
   } catch (e) {
