@@ -568,11 +568,11 @@
 <div class="modal-bg" id="settingsModal"><div class="modal" id="settings">
   <h2>生成の設定 <button class="icon-btn x" data-close="settingsModal" aria-label="閉じる">✕</button></h2>
   <div>
-    <button class="mbtn preset" data-preset="steady"><span class="ic ic-target"></span> 堅実</button>
-    <button class="mbtn preset" data-preset="balance"><span class="ic ic-chat"></span> バランス（標準）</button>
+    <button class="mbtn preset" data-preset="steady"><span class="ic ic-target"></span> 堅実（標準）</button>
+    <button class="mbtn preset" data-preset="balance"><span class="ic ic-chat"></span> バランス</button>
     <button class="mbtn preset" data-preset="flash"><span class="ic ic-bolt"></span> ひらめき</button>
   </div>
-  <div class="row"><label>温度（返しのばらつき）</label><input type="range" id="set-temp" min="0.1" max="1.5" step="0.05"><span class="val" id="val-temp"></span></div>
+  <div class="row"><label>温度（返しのばらつき）</label><input type="range" id="set-temp" min="0.01" max="1.5" step="0.01"><span class="val" id="val-temp"></span></div>
   <div class="row"><label>top_k（候補の数）</label><input type="range" id="set-topk" min="1" max="100" step="1"><span class="val" id="val-topk"></span></div>
   <div class="row"><label>繰り返しペナルティ</label><input type="range" id="set-rep" min="1" max="1.5" step="0.01"><span class="val" id="val-rep"></span></div>
   <div class="row"><label>最大トークン数</label><input type="range" id="set-maxnew" min="10" max="300" step="5"><span class="val" id="val-maxnew"></span></div>
@@ -584,7 +584,7 @@
     <option value="wasm">CPU（WASM）</option>
   </select></div>
   <p class="note">温度・top_k・ペナルティ・最大トークンはすぐ反映されます。CPUコア数・実行方式・低メモリモードは「エンジンを再起動」で反映されます。低メモリモードは軽量モデル＋文脈256字＋スレッド1＋メモリ確保の抑制をまとめて行います。設定はこの端末に保存されます。「設定リンクをコピー」すると、今の設定をURLで共有できます。</p>
-  <button class="mbtn" id="set-reset">標準（B1.5）に戻す</button>
+  <button class="mbtn" id="set-reset">堅実（標準）に戻す</button>
   <button class="mbtn" id="set-restart">エンジンを再起動</button>
   <button class="mbtn" id="set-share">設定リンクをコピー</button>
   <h3>保存済みモデル</h3>
@@ -1330,7 +1330,7 @@ $('mu-now').onclick = async () => {
 const autoLowMem = !!((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2));
 const autoModel = autoLowMem ? 'light' : ((navigator.deviceMemory && navigator.deviceMemory <= 4) ? 'light' : 'standard');
 const autoThreads = 1;
-const SETTING_DEFAULTS = { temperature: 0.65, topK: 40, repPenalty: 1.15, maxNew: autoLowMem ? 100 : 150, threads: autoThreads, ep: 'auto', model: autoModel, lowmem: autoLowMem, deep: false, think: false };
+const SETTING_DEFAULTS = { temperature: 0.01, topK: 5, repPenalty: 1.15, maxNew: autoLowMem ? 60 : 80, threads: autoThreads, ep: 'auto', model: autoModel, lowmem: autoLowMem, deep: false, think: false };
 function effCfg(c) {
   return { ...c, threads: c.lowmem ? 1 : c.threads, maxSeq: c.lowmem ? 256 : 512, lowMem: !!c.lowmem };
 }
@@ -1383,7 +1383,7 @@ document.querySelectorAll('input[name="model"]').forEach(r => {
   });
 });
 const PRESETS = {
-  steady:  { temperature: 0.3,  topK: 20, repPenalty: 1.15 },
+  steady:  { temperature: 0.01, topK: 5,  repPenalty: 1.15, maxNew: 80 },
   balance: { temperature: 0.65, topK: 40, repPenalty: 1.15 },
   flash:   { temperature: 0.95, topK: 60, repPenalty: 1.1 },
 };
@@ -1396,7 +1396,7 @@ document.querySelectorAll('.preset').forEach(b => {
 function openSettings() { $('settingsModal').classList.add('open'); refreshCacheUI(); }
 $('gear').onclick = openSettings;
 $('set-reset').onclick = () => {
-  settings = { ...settings, temperature: 0.65, topK: 40, repPenalty: 1.15, maxNew: 150 };
+  settings = { ...settings, temperature: 0.01, topK: 5, repPenalty: 1.15, maxNew: 80 };
   saveSettings(); syncSettingUI(); pushConfig();
 };
 $('set-share').onclick = async () => {
@@ -1976,7 +1976,7 @@ async function doDeepSend(conv, question) {
       [{ role: 'user', text: question },
        { role: 'assistant', text: memo },
        { role: 'user', text: 'では、最終的な答えを分かりやすくまとめてください。' }],
-      { maxNew: Math.min(300, Math.max(settings.maxNew, 200)), temperature: 0.55 });
+      { maxNew: Math.min(120, Math.max(settings.maxNew, 80)), temperature: settings.temperature });
     finalBubble.textContent = fin || '（応答が生成できませんでした）';
     if (fin) {
       conv.messages.push({ role: 'assistant', text: fin, meta: 'ディープリサーチ（分解→下書き→統合の5段階）' + (lastStats ? ' ・ ' + statsText(lastStats) : ''), deep: steps });
@@ -2072,7 +2072,7 @@ async function doThinkSend(conv, question) {
       [...prior, { role: 'user', text: question },
        { role: 'assistant', text: memo },
        { role: 'user', text: 'では、じっくり考えたうえで、最終的な答えを分かりやすく教えてください。' }],
-      { maxNew: Math.min(300, Math.max(settings.maxNew, 200)), temperature: 0.55 });
+      { maxNew: Math.min(120, Math.max(settings.maxNew, 80)), temperature: settings.temperature });
     finalBubble.textContent = fin || '（応答が生成できませんでした）';
     if (fin) {
       conv.messages.push({ role: 'assistant', text: fin, meta: '深く考える（道筋→見直し→回答の3段階）' + (lastStats ? ' ・ ' + statsText(lastStats) : ''), think: steps });
